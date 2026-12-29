@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-pid-namespace
+  namespace: fixtures
+spec:
+  hostPID: false
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

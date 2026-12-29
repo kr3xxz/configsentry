@@ -1,0 +1,31 @@
+ConfigSentry: checks of 20 December 2026, run after the handover folder (docs/handover) was written.
+No source file, rule or test of the tool was changed for the handover; documents, .gitignore and this folder were.
+
+--- the complete suite (.venv/Scripts/python.exe -m pytest -p no:cacheprovider -q):
+1465 passed in 96.42s (0:01:36)
+exit code: 0
+--- of these, the tests that read the documents:
+251 passed in 16.95s
+exit code: 0
+--- ruff check .:
+All checks passed!
+exit code: 0
+--- ruff format --check .:
+94 files already formatted
+exit code: 0
+--- mypy:
+Success: no issues found in 38 source files
+exit code: 0
+--- configsentry scan examples/demo (exit code 1 means findings at or above the threshold, which is expected here):
+Summary: 16 open (1 critical, 2 high, 4 medium, 7 low, 2 info) | needs review: 0 | suppressed: 0 | in baseline: 0
+Result: FAIL - 3 findings at or above HIGH
+exit code: 1
+--- scripts/run_all.ps1 on a fresh copy of the tree with this folder in it (full log: reports/handover/fresh-copy.log):
+94 files already formatted
+TOTAL                                                             5418    445    92%
+1465 passed in 190.42s (0:03:10)
+ALL STEPS PASSED in 298 s. Sample reports are in the reports folder.
+run_all exit code: 0
+--- the two complete records, read back (python -I docs/handover/tools/pack_masked.py reports this when it packs):
+chat-1-build-f7b19972.zip: 12 files, main log 7,524 lines, addresses masked: 46, addresses left: 0, every line parses
+chat-2-continuation-28d2cb3a.zip: 34 files, main log 5,108 lines, addresses masked: 29, addresses left: 0, every line parses

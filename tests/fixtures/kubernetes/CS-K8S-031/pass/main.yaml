@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: with-readiness
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: with-readiness}
+  template:
+    metadata:
+      labels: {app: with-readiness}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: one-off
+  namespace: fixtures
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: job
+          image: registry.example.com/job:3.1.0

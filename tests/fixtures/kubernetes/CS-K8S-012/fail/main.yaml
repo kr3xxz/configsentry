@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-port
+  namespace: fixtures
+spec:
+  containers:
+    - name: web
+      image: registry.example.com/web:3.2.0
+      ports:
+        - containerPort: 8080
+          hostPort: 8080 # expect: CS-K8S-012

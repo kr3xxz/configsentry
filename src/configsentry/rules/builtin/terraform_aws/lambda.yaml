@@ -1,0 +1,26 @@
+id: CS-AWS-081
+title: Lambda function URL has no authentication
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_lambda_function_url]
+description: >-
+  The function URL sets authorization_type to NONE.
+rationale: >-
+  The URL is a public HTTPS endpoint that invokes the function for anyone who knows or
+  guesses it. Whatever the function can do with its role, an anonymous caller can trigger,
+  and every call is billed.
+remediation: >-
+  Use AWS_IAM so that callers must sign their requests, or put the function behind API
+  Gateway or CloudFront with an authoriser if end users call it.
+fix_snippet: |
+  resource "aws_lambda_function_url" "example" {
+    function_name      = aws_lambda_function.example.function_name
+    authorization_type = "AWS_IAM"
+  }
+references:
+  - "AWS Lambda Developer Guide: Control access to Lambda function URLs"
+  - "AWS Well-Architected Framework, Security Pillar: Protect networks"
+fail_when:
+  {path: authorization_type, equals: NONE}
+message: "{resource} can be invoked by anyone on the internet"

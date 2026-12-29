@@ -1,0 +1,23 @@
+# Host paths that only resemble sensitive ones (reported by CS-K8S-010 as plain hostPath).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ordinary-host-paths
+  namespace: fixtures
+spec:
+  volumes:
+    - name: data-etc
+      hostPath:
+        path: /data/etc
+    - name: app-state
+      hostPath:
+        path: /var/lib/app
+    - name: etcd-backup
+      hostPath:
+        path: /etcd-backup
+    - name: device-plugins
+      hostPath:
+        path: /var/lib/kubelet-device-plugins
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

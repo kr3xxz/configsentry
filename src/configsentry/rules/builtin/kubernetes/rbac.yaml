@@ -1,0 +1,171 @@
+id: CS-K8S-025
+title: RBAC rule uses wildcards
+severity: HIGH
+category: Identity & Access
+source: kubernetes
+resource_types: [Role, ClusterRole]
+description: >-
+  A rule in the Role or ClusterRole lists "*" as a verb or as a resource. The roles that
+  Kubernetes itself creates (cluster-admin, admin, edit, view and its system: roles, labelled
+  kubernetes.io/bootstrapping: rbac-defaults) are not reported; another role with that label is.
+rationale: >-
+  A wildcard grants rights on resource types and verbs that do not exist yet, and usually far
+  more than the subject needs today: all verbs include delete and escalate, all resources
+  include secrets.
+remediation: >-
+  List the resources and verbs the subject really uses. Split one broad role into several
+  narrow ones if different subjects need different things.
+fix_snippet: |
+  rules:
+    - apiGroups: ["apps"]
+      resources: ["deployments"]
+      verbs: ["get", "list", "watch"]
+references:
+  - "CIS Kubernetes Benchmark: section 5.1 RBAC and Service Accounts - minimize wildcard use in Roles and ClusterRoles"
+  - "Kubernetes documentation: RBAC good practices - least privilege"
+for_each: "@rbac_rules"
+fail_when:
+  any:
+    - {path: verbs, contains: "*"}
+    - {path: resources, contains: "*"}
+unless:
+  # the roles a cluster creates for itself (cluster-admin, admin, edit, system:...)
+  all:
+    - {path: '$.metadata.labels["kubernetes.io/bootstrapping"]', equals: rbac-defaults}
+    - {path: "$.metadata.name", regex: '^(cluster-admin|admin|edit|view|system:(controller:.+|aggregate-to-(admin|edit|view)|auth-delegator|basic-user|certificates[.]k8s[.]io:.+|discovery|heapster|kube-aggregator|kube-controller-manager|kube-dns|kube-scheduler|kubelet-api-admin|monitoring|node|node-bootstrapper|node-problem-detector|node-proxier|persistent-volume-provisioner|public-info-viewer|service-account-issuer-discovery|volume-scheduler|:leader-locking-.+))$'}
+message: "{resource} uses a wildcard in an RBAC rule ({path})"
+---
+id: CS-K8S-026
+title: Binding grants cluster-admin
+severity: HIGH
+category: Identity & Access
+source: kubernetes
+resource_types: [ClusterRoleBinding, RoleBinding]
+description: >-
+  The binding's roleRef is the cluster-admin ClusterRole. The binding that every cluster
+  creates for the system:masters group is exempt.
+rationale: >-
+  cluster-admin can do everything: read every Secret, run privileged pods on every node and
+  change RBAC itself. A user, group or service account bound to it is a single point of
+  total compromise.
+remediation: >-
+  Bind a role that covers the subject's task (view, edit, admin for one namespace, or a
+  custom role). Keep cluster-admin for a small break-glass group.
+fix_snippet: |
+  roleRef:
+    kind: ClusterRole
+    name: view
+    apiGroup: rbac.authorization.k8s.io
+references:
+  - "CIS Kubernetes Benchmark: section 5.1 RBAC and Service Accounts - the cluster-admin role is only used where required"
+  - "Kubernetes documentation: RBAC good practices - least privilege"
+fail_when:
+  {path: roleRef.name, equals: cluster-admin}
+unless:
+  any:
+    - {path: roleRef.kind, equals: Role}  # a role of one namespace that has the same name
+    - all:
+        - {path: metadata.name, equals: cluster-admin}
+        - {path: "subjects[*].name", equals: "system:masters", quantifier: all}
+message: "{resource} binds its subjects to cluster-admin"
+---
+id: CS-K8S-027
+title: Role can read Secrets
+severity: MEDIUM
+category: Identity & Access
+source: kubernetes
+resource_types: [Role, ClusterRole]
+description: >-
+  A rule names the secrets resource of the core API group ("" or "*" in apiGroups) with get,
+  list, watch or "*", without restricting it to named Secrets.
+rationale: >-
+  Reading Secrets means reading every password, token and key stored in the namespace (or in
+  the whole cluster for a ClusterRole), including service account tokens of more powerful
+  identities.
+remediation: >-
+  Remove Secret access, or restrict it with resourceNames to the Secrets the subject needs.
+  Mount the Secret into the pod instead of reading it through the API.
+fix_snippet: |
+  rules:
+    - apiGroups: [""]
+      resources: ["secrets"]
+      resourceNames: ["app-tls"]
+      verbs: ["get"]
+references:
+  - "CIS Kubernetes Benchmark: section 5.1 RBAC and Service Accounts - minimize access to secrets"
+  - "Kubernetes documentation: RBAC good practices - listing secrets"
+for_each: "@rbac_rules"
+fail_when:
+  all:
+    - {path: resources, contains: secrets}
+    - {path: verbs, regex: '^(get|list|watch|[*])$'}
+    - {path: "apiGroups[*]", regex: '^[*]?$'}  # a resource called secrets in another group is another thing
+unless:
+  any:
+    - {path: "resourceNames[*]", exists: true}
+    - all:
+        - {path: '$.metadata.labels["kubernetes.io/bootstrapping"]', equals: rbac-defaults}
+        - {path: "$.metadata.name", regex: '^(cluster-admin|admin|edit|view|system:(controller:.+|aggregate-to-(admin|edit|view)|auth-delegator|basic-user|certificates[.]k8s[.]io:.+|discovery|heapster|kube-aggregator|kube-controller-manager|kube-dns|kube-scheduler|kubelet-api-admin|monitoring|node|node-bootstrapper|node-problem-detector|node-proxier|persistent-volume-provisioner|public-info-viewer|service-account-issuer-discovery|volume-scheduler|:leader-locking-.+))$'}
+message: "{resource} can read Secrets"
+---
+id: CS-K8S-028
+title: Binding grants rights to anonymous or all authenticated users
+severity: CRITICAL
+category: Identity & Access
+source: kubernetes
+resource_types: [ClusterRoleBinding, RoleBinding]
+description: >-
+  A subject of the binding is system:anonymous, system:unauthenticated or
+  system:authenticated. The discovery bindings that every cluster ships with are exempt.
+rationale: >-
+  The role applies to requests without credentials, or to every identity the cluster accepts
+  (which on managed clusters can include any account of the cloud provider). Whatever the
+  role allows is effectively public.
+remediation: >-
+  Bind named users, groups or service accounts instead.
+fix_snippet: |
+  subjects:
+    - kind: Group
+      name: team-a
+      apiGroup: rbac.authorization.k8s.io
+references:
+  - "CIS Kubernetes Benchmark: section 5.1 RBAC and Service Accounts"
+  - "Kubernetes documentation: Using RBAC Authorization - default roles and role bindings"
+for_each: "subjects[*]"
+fail_when:
+  {path: name, in: ["system:anonymous", "system:unauthenticated", "system:authenticated"]}
+unless:
+  {path: "$.roleRef.name", in: ["system:public-info-viewer", "system:discovery", "system:basic-user"]}
+message: "{resource} grants its role to {value}"
+---
+id: CS-K8S-029
+title: RBAC rule allows escalation verbs
+severity: HIGH
+category: Identity & Access
+source: kubernetes
+resource_types: [Role, ClusterRole]
+description: >-
+  A rule lists the verb escalate, bind or impersonate.
+rationale: >-
+  These verbs bypass the checks that stop a subject from granting itself more rights:
+  escalate and bind allow creating or attaching roles with permissions the subject does not
+  hold, impersonate allows acting as any user or group, including cluster administrators.
+remediation: >-
+  Remove the verbs. Role management belongs to a small, separately controlled identity.
+fix_snippet: |
+  rules:
+    - apiGroups: ["rbac.authorization.k8s.io"]
+      resources: ["roles"]
+      verbs: ["get", "list"]
+references:
+  - "Kubernetes documentation: RBAC good practices - privilege escalation risks"
+  - "Kubernetes documentation: Using RBAC Authorization - privilege escalation prevention and bootstrapping"
+for_each: "@rbac_rules"
+fail_when:
+  {path: verbs, regex: '^(escalate|bind|impersonate)$'}
+each: true
+unless:
+  all:
+    - {path: '$.metadata.labels["kubernetes.io/bootstrapping"]', equals: rbac-defaults}
+    - {path: "$.metadata.name", regex: '^(cluster-admin|admin|edit|view|system:(controller:.+|aggregate-to-(admin|edit|view)|auth-delegator|basic-user|certificates[.]k8s[.]io:.+|discovery|heapster|kube-aggregator|kube-controller-manager|kube-dns|kube-scheduler|kubelet-api-admin|monitoring|node|node-bootstrapper|node-problem-detector|node-proxier|persistent-volume-provisioner|public-info-viewer|service-account-issuer-discovery|volume-scheduler|:leader-locking-.+))$'}
+message: "{resource} allows the {value} verb"

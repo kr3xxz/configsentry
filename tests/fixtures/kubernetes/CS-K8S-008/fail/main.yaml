@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-pid
+  namespace: fixtures
+spec:
+  hostPID: true # expect: CS-K8S-008
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

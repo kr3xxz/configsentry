@@ -1,0 +1,9 @@
+# Line endings: LF in the working tree on every platform.
+#
+# The test suite compares exact bytes (the example files, generated reports) and Git for Windows
+# checks text files out with CRLF unless it is told otherwise. tests/test_source_hygiene.py fails
+# with a clear message when a text file has CR line endings.
+#
+# This file was written without a Git repository at hand: its effect is NOT VERIFIED.
+* text=auto eol=lf
+*.png binary

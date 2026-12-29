@@ -1,0 +1,487 @@
+id: CS-K8S-001
+title: Container runs privileged
+severity: CRITICAL
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A container, init container or ephemeral container sets securityContext.privileged to true.
+rationale: >-
+  A privileged container has every capability and direct access to host devices. A process that
+  breaks out of the application can mount the node's disk, load kernel modules and take over
+  the node, and from there every pod scheduled on it.
+remediation: >-
+  Remove privileged mode. If the workload needs one specific kernel feature, grant only that
+  capability; if it needs a device, use a device plugin instead of privileged mode.
+fix_snippet: |
+  securityContext:
+    privileged: false
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Privileged Containers"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  {path: securityContext.privileged, equals: true}
+message: "{label} in {resource} runs privileged"
+---
+id: CS-K8S-003
+title: Container runs as root
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The container's effective runAsUser is 0, set on the container itself or inherited from the
+  pod-level securityContext.
+rationale: >-
+  A process running as UID 0 in the container is root on the node as soon as it escapes the
+  container boundary, and inside the container it can modify the application, install tools and
+  read every mounted secret.
+remediation: >-
+  Run the process as an unprivileged UID and set runAsNonRoot so the kubelet refuses to start
+  the container as root. Rebuild the image if it only works as root.
+fix_snippet: |
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+references:
+  - "Kubernetes Pod Security Standards: Restricted - Running as Non-root user"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  {path: effective.runAsUser, equals: 0}
+message: "{label} in {resource} runs as root (runAsUser: 0)"
+---
+id: CS-K8S-007
+title: Pod uses the host network
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The pod spec sets hostNetwork to true.
+rationale: >-
+  The pod shares the node's network namespace. It can reach services bound to localhost on the
+  node, sniff traffic of other pods on that node and bypass every NetworkPolicy.
+remediation: >-
+  Remove hostNetwork. Expose the workload with a Service; only node-level agents such as CNI
+  plugins have a real need for the host network.
+fix_snippet: |
+  spec:
+    hostNetwork: false
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Host Namespaces"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@pod_spec"
+fail_when:
+  {path: hostNetwork, equals: true}
+message: "{resource} uses the host network"
+---
+id: CS-K8S-002
+title: Privilege escalation is not disabled
+severity: MEDIUM
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The container does not set securityContext.allowPrivilegeEscalation to false. The field
+  exists only on containers; a pod-level value is ignored by Kubernetes. A privileged
+  container is reported by CS-K8S-001 only.
+rationale: >-
+  A process in the container can gain more privileges than it started with, for example
+  through a setuid binary. Disabling escalation sets the kernel's no_new_privs flag and removes
+  that whole class of local escalation.
+remediation: >-
+  Set allowPrivilegeEscalation to false on every container.
+fix_snippet: |
+  securityContext:
+    allowPrivilegeEscalation: false
+references:
+  - "Kubernetes Pod Security Standards: Restricted - Privilege Escalation"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  {path: securityContext.allowPrivilegeEscalation, not_equals: false, if_missing: unsafe}
+unless:
+  any:
+    - {path: securityContext.privileged, equals: true}  # reported by CS-K8S-001; see its fixture
+    - {path: pod_os, equals: windows}  # Windows has no such setting; the API server refuses it
+message: "{label} in {resource} does not disable privilege escalation"
+---
+id: CS-K8S-004
+title: Container is not forced to run as non-root
+severity: MEDIUM
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  Neither the container nor the pod sets runAsNonRoot to true, and no non-zero runAsUser is
+  set. Whether the container runs as root then depends on the image. (An explicit runAsUser of
+  0 is reported by CS-K8S-003.)
+rationale: >-
+  Many images default to root. Without the guard the kubelet starts them as UID 0, and a
+  later image change can silently switch a workload back to root.
+remediation: >-
+  Set runAsNonRoot to true at pod level so the kubelet refuses to start any container as root,
+  and give images a numeric non-root USER.
+fix_snippet: |
+  spec:
+    securityContext:
+      runAsNonRoot: true
+references:
+  - "Kubernetes Pod Security Standards: Restricted - Running as Non-root"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  all:
+    - not: {path: effective.runAsNonRoot, equals: true}
+    - {path: effective.runAsUser, missing: true}
+message: "{label} in {resource} may run as root (runAsNonRoot is not enforced)"
+---
+id: CS-K8S-005
+title: Dangerous capability added
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  capabilities.add lists SYS_ADMIN, NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_MODULE,
+  DAC_READ_SEARCH, SYS_RAWIO, SYS_BOOT, SYS_TIME, BPF, PERFMON or ALL (in any case, with or
+  without the CAP_ prefix).
+rationale: >-
+  These capabilities are steps towards the host: SYS_ADMIN is close to full root, SYS_MODULE
+  loads kernel code, SYS_PTRACE reads other processes' memory, NET_RAW and NET_ADMIN allow
+  spoofing and interception on the pod network.
+remediation: >-
+  Drop all capabilities and add back only what the process needs, typically nothing or
+  NET_BIND_SERVICE.
+fix_snippet: |
+  securityContext:
+    capabilities:
+      drop: ["ALL"]
+      add: ["NET_BIND_SERVICE"]
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Capabilities"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  path: "securityContext.capabilities.add[*]"
+  regex: '^(CAP_)?(SYS_ADMIN|NET_ADMIN|NET_RAW|SYS_PTRACE|SYS_MODULE|DAC_READ_SEARCH|SYS_RAWIO|SYS_BOOT|SYS_TIME|BPF|PERFMON|ALL)$'
+  ignore_case: true
+each: true
+message: "{label} in {resource} adds the capability {value}"
+---
+id: CS-K8S-006
+title: Capabilities are not dropped
+severity: LOW
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  capabilities.drop does not include ALL, so the container keeps the runtime's default set
+  (which includes NET_RAW, CHOWN, SETUID and others). A privileged container is reported by
+  CS-K8S-001 only.
+rationale: >-
+  Default capabilities are rarely needed by an application but are useful to an attacker
+  inside the container. Dropping them all costs nothing for most workloads.
+remediation: >-
+  Drop ALL and add back individual capabilities only when a test shows they are required.
+fix_snippet: |
+  securityContext:
+    capabilities:
+      drop: ["ALL"]
+references:
+  - "Kubernetes Pod Security Standards: Restricted - Capabilities"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@containers"
+fail_when:
+  not: {path: securityContext.capabilities.drop, contains: ALL, ignore_case: true}
+unless:
+  any:
+    - {path: securityContext.privileged, equals: true}  # reported by CS-K8S-001; see its fixture
+    - {path: pod_os, equals: windows}  # Windows has no such setting; the API server refuses it
+message: "{label} in {resource} keeps the default capabilities (drop does not include ALL)"
+---
+id: CS-K8S-008
+title: Pod shares the host PID namespace
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The pod spec sets hostPID to true.
+rationale: >-
+  Processes in the pod see every process on the node, can read their environment and command
+  lines (which often hold secrets) and, with enough privileges, signal or trace them.
+remediation: >-
+  Remove hostPID. Use shareProcessNamespace if containers of the same pod need to see each
+  other.
+fix_snippet: |
+  spec:
+    hostPID: false
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Host Namespaces"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@pod_spec"
+fail_when:
+  {path: hostPID, equals: true}
+message: "{resource} shares the node's process namespace"
+---
+id: CS-K8S-009
+title: Pod shares the host IPC namespace
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The pod spec sets hostIPC to true.
+rationale: >-
+  The pod can read and write the shared memory segments and message queues of every process
+  on the node, which other workloads use to exchange data they consider private.
+remediation: >-
+  Remove hostIPC. Mount a memory-backed emptyDir at /dev/shm if the application needs more
+  shared memory.
+fix_snippet: |
+  spec:
+    hostIPC: false
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Host Namespaces"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@pod_spec"
+fail_when:
+  {path: hostIPC, equals: true}
+message: "{resource} shares the node's IPC namespace"
+---
+id: CS-K8S-010
+title: hostPath volume is mounted
+severity: MEDIUM
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A volume of the pod uses hostPath. Sensitive paths and runtime sockets are reported by
+  CS-K8S-011 (writable, or a socket) or CS-K8S-034 (read-only) instead. Paths are read as the
+  node reads them: //etc and /var/../etc are /etc.
+rationale: >-
+  The pod reads or writes the node's file system. Data survives the pod and is visible to
+  whatever is scheduled there next, a writable mount lets a container plant files on the
+  node, and the workload is tied to one machine.
+remediation: >-
+  Use emptyDir for scratch space, a PersistentVolumeClaim for data and a ConfigMap, Secret or
+  projected volume for configuration.
+fix_snippet: |
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: app-data
+references:
+  - "Kubernetes Pod Security Standards: Baseline - HostPath Volumes"
+  - "Kubernetes documentation: Volumes - hostPath"
+for_each: "@host_volumes"
+fail_when:
+  {path: hostPath, exists: true}
+unless:
+  path: path
+  regex: '^(/|/var|/var/lib|/(etc|root|proc|sys|dev|boot)(/.*)?|/var/lib/(kubelet|docker|containerd|etcd)(/.*)?|/(var/)?run(/.*[.]sock|/(containerd|crio|docker|k3s|podman|cri-dockerd|rke2)(/.*)?)?)$'
+message: "{resource} mounts a path of the node (volume {item.name})"
+---
+id: CS-K8S-011
+title: Sensitive host path or runtime socket is mounted
+severity: CRITICAL
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A hostPath volume points at the node's root, /etc, /root, /proc, /sys, /dev, /boot, the
+  kubelet, docker, containerd or etcd state directories, or /var and /var/lib that hold them, and
+  a container can write to it; or it points at /run, a socket below it, or the directory of a
+  container runtime below it (containerd, crio, docker, k3s, podman, cri-dockerd, rke2): a
+  runtime socket works the same when mounted read-only. The same paths mounted read-only by every
+  container are CS-K8S-034. Paths are read as the node reads them: //etc and /var/../etc are /etc.
+rationale: >-
+  These mounts are a direct way out of the container: the runtime socket starts privileged
+  containers, a writable /etc or kubelet directory lets the container change the node and read
+  the credentials of the node and the cluster, and the root file system gives all of it at once.
+remediation: >-
+  Remove the mount. Build images with a daemonless builder instead of the Docker socket, and
+  use the Kubernetes API or a CSI driver for what the host path was meant to provide.
+fix_snippet: |
+  volumes:
+    - name: workspace
+      emptyDir: {}
+references:
+  - "Kubernetes Pod Security Standards: Baseline - HostPath Volumes"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@host_volumes"
+fail_when:
+  all:
+    - {path: path, regex: '^(/|/var|/var/lib|/(etc|root|proc|sys|dev|boot)(/.*)?|/var/lib/(kubelet|docker|containerd|etcd)(/.*)?|/(var/)?run(/.*[.]sock|/(containerd|crio|docker|k3s|podman|cri-dockerd|rke2)(/.*)?)?)$'}
+    - any:
+        - {path: path, regex: '^/(var/)?run(/.*[.]sock|/(containerd|crio|docker|k3s|podman|cri-dockerd|rke2)(/.*)?)?$'}
+        - {path: read_only, equals: false}
+locate: hostPath.path
+message: "{resource} mounts the sensitive host path {item.hostPath.path}"
+---
+id: CS-K8S-034
+title: Sensitive host path is mounted read-only
+severity: HIGH
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A hostPath volume points at the node's root, /etc, /root, /proc, /sys, /dev, /boot, the
+  kubelet, docker, containerd or etcd state directories, or /var and /var/lib that hold them, and
+  every container that mounts it does so with readOnly: true. Writable mounts, runtime sockets
+  and the directories of container runtimes are CS-K8S-011.
+rationale: >-
+  The container cannot change the node, but it can read it: kubelet and control-plane
+  credentials, the Secrets of other pods under the kubelet directory, the cluster state in the
+  etcd directory. Whoever takes over the container gets all of that. Monitoring and audit agents
+  need some of these mounts; the point is to know which workloads have them.
+remediation: >-
+  Mount only the sub-directory the workload reads, keep it read-only, and run such agents in
+  their own namespace with a narrow NetworkPolicy. If the mount is required, suppress this
+  finding with the reason.
+fix_snippet: |
+  volumes:
+    - name: os-release
+      hostPath:
+        path: /usr/lib/os-release
+        type: File
+references:
+  - "Kubernetes Pod Security Standards: Baseline - HostPath Volumes"
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+for_each: "@host_volumes"
+fail_when:
+  all:
+    - {path: path, regex: '^(/|/var|/var/lib|/(etc|root|proc|sys|dev|boot)(/.*)?|/var/lib/(kubelet|docker|containerd|etcd)(/.*)?|/(var/)?run(/.*[.]sock|/(containerd|crio|docker|k3s|podman|cri-dockerd|rke2)(/.*)?)?)$'}
+    - not: {path: path, regex: '^/(var/)?run(/.*[.]sock|/(containerd|crio|docker|k3s|podman|cri-dockerd|rke2)(/.*)?)?$'}
+    - {path: read_only, equals: true}
+locate: hostPath.path
+message: "{resource} mounts the sensitive host path {item.hostPath.path} read-only"
+---
+id: CS-K8S-012
+title: Container binds a host port
+severity: MEDIUM
+category: Network Exposure
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A container port sets a non-zero hostPort.
+rationale: >-
+  The port is opened on the node's own address, outside Services and NetworkPolicies. It is
+  reachable by anything that can reach the node, and it limits where the pod can be
+  scheduled.
+remediation: >-
+  Remove hostPort and expose the workload through a Service (and an Ingress or load balancer
+  where needed).
+fix_snippet: |
+  ports:
+    - containerPort: 8080
+      name: http
+references:
+  - "Kubernetes Pod Security Standards: Baseline - Host Ports"
+  - "Kubernetes documentation: Configuration best practices - Services"
+for_each: "@containers"
+fail_when:
+  {path: "ports[*].hostPort", gt: 0}
+each: true
+message: "{label} in {resource} binds port {value} on the node"
+---
+id: CS-K8S-013
+title: Root filesystem is writable
+severity: LOW
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The container does not set securityContext.readOnlyRootFilesystem to true.
+rationale: >-
+  An attacker who gets code execution can download tools, change the application and leave
+  files behind. A read-only root file system blocks most of that and makes tampering visible.
+remediation: >-
+  Set readOnlyRootFilesystem to true and mount an emptyDir for the few paths the application
+  must write (for example /tmp).
+fix_snippet: |
+  securityContext:
+    readOnlyRootFilesystem: true
+references:
+  - "CIS Kubernetes Benchmark: section 5.2 Pod Security Standards"
+  - "Kubernetes documentation: Configure a Security Context for a Pod or Container"
+for_each: "@containers"
+fail_when:
+  {path: securityContext.readOnlyRootFilesystem, not_equals: true, if_missing: unsafe}
+unless:
+  {path: pod_os, equals: windows}  # Windows has no such setting; the API server refuses it
+message: "{label} in {resource} has a writable root file system"
+---
+id: CS-K8S-014
+title: Seccomp profile is not RuntimeDefault
+severity: LOW
+category: Workload Hardening
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The effective seccomp profile of the container (its own, else the pod's, else the legacy
+  pod annotation) is missing or Unconfined. A privileged container is reported by CS-K8S-001
+  only.
+rationale: >-
+  Without a seccomp profile the container may call every system call of the node's kernel,
+  including the rarely used ones in which container escapes are usually found.
+remediation: >-
+  Set seccompProfile.type to RuntimeDefault at pod level.
+fix_snippet: |
+  spec:
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+references:
+  - "Kubernetes Pod Security Standards: Restricted - Seccomp"
+  - "CIS Kubernetes Benchmark: section 5.7 General Policies - seccomp profile"
+for_each: "@containers"
+fail_when:
+  {path: effective.seccompProfile.type, not_in: [RuntimeDefault, Localhost], if_missing: unsafe}
+unless:
+  any:
+    - {path: securityContext.privileged, equals: true}  # reported by CS-K8S-001; see its fixture
+    - {path: pod_os, equals: windows}  # Windows has no such setting; the API server refuses it
+message: "{label} in {resource} runs without a seccomp profile"
+---
+id: CS-K8S-015
+title: Container has no CPU or memory limit
+severity: LOW
+category: Availability/Hygiene
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  A container or init container lacks resources.limits.memory or resources.limits.cpu, or sets
+  it to 0, which is no limit. Limits set for the whole pod (spec.resources) count for every
+  container that sets none of its own. Defaults from a LimitRange in the cluster are not
+  considered.
+rationale: >-
+  A leak, a bug or a deliberate overload in one container can take all memory or CPU of the
+  node and starve its neighbours, which turns one faulty pod into a node-wide outage.
+remediation: >-
+  Set memory and CPU limits (and requests) on every container, based on measured usage.
+fix_snippet: |
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+references:
+  - "Kubernetes documentation: Resource Management for Pods and Containers"
+  - "CIS Kubernetes Benchmark: section 5.7 General Policies"
+for_each: "@containers(containers, initContainers)"
+fail_when:
+  any:
+    - {path: resources.limits.memory, missing: true}
+    - {path: resources.limits.cpu, missing: true}
+    - {path: resources.limits.memory, regex: '^0+([.]0*)?[a-zA-Z]{0,2}$'}
+    - {path: resources.limits.cpu, regex: '^0+([.]0*)?[a-zA-Z]{0,2}$'}
+message: "{label} in {resource} has no memory or CPU limit"

@@ -1,0 +1,20 @@
+# A read-only mount of an ordinary host path is CS-K8S-010, and volumes that are not hostPath
+# are outside these rules.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reads-a-data-disk
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - {name: data, mountPath: /data, readOnly: true}
+        - {name: scratch, mountPath: /tmp}
+  volumes:
+    - name: data
+      hostPath:
+        path: /mnt/disks/ssd0
+    - name: scratch
+      emptyDir: {}

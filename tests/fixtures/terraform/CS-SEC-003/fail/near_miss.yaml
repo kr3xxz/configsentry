@@ -1,0 +1,16 @@
+# An OpenSSH key in a Secret manifest, and a passphrase-protected key (still key material).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: git-ssh
+  namespace: fixtures
+type: Opaque
+stringData:
+  id_ed25519: |
+    -----BEGIN OPENSSH PRIVATE KEY----- # expect: CS-SEC-003
+    FIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE2
+    -----END OPENSSH PRIVATE KEY-----
+  backup.pem: |
+    -----BEGIN ENCRYPTED PRIVATE KEY----- # expect: CS-SEC-003
+    FIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE3
+    -----END ENCRYPTED PRIVATE KEY-----

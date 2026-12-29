@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: floating-images
+  namespace: fixtures
+spec:
+  containers:
+    - name: latest
+      image: nginx:latest # expect: CS-K8S-017
+    - name: untagged
+      image: nginx # expect: CS-K8S-017

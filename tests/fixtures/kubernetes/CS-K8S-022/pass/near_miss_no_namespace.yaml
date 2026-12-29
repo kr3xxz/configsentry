@@ -1,0 +1,17 @@
+# Regression (Phase 7, microservices-demo: 39 findings): a manifest without metadata.namespace is
+# not reported. The namespace is chosen when it is applied (kubectl -n, kustomize, Helm), so the
+# file does not say that the workload runs in "default".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-namespace
+spec:
+  selector:
+    matchLabels: {app: no-namespace}
+  template:
+    metadata:
+      labels: {app: no-namespace}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

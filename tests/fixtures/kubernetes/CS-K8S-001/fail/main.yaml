@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-pod
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        privileged: true # expect: CS-K8S-001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: privileged-init
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: privileged-init}
+  template:
+    metadata:
+      labels: {app: privileged-init}
+    spec:
+      initContainers:
+        - name: setup
+          image: registry.example.com/setup:2.0.0
+          securityContext:
+            privileged: true # expect: CS-K8S-001
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

@@ -1,0 +1,19 @@
+# A quoted token in an init container, and an access key under a harmless name.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: more-literals
+  namespace: fixtures
+spec:
+  initContainers:
+    - name: fetch
+      image: registry.example.com/fetch:1.0.0
+      env:
+        - name: API_TOKEN
+          value: "q8Zr2mVx7LpT4wNc" # expect: CS-K8S-020
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      env:
+        - name: UPLOAD_ID
+          value: AKIAFIXTUREFIXTURE06 # expect: CS-K8S-020

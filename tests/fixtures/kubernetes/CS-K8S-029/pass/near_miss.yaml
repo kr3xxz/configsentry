@@ -1,0 +1,14 @@
+# "bindings" is a resource, not the bind verb; creating role bindings is not the bind verb
+# either (the API server still checks what the creator may grant).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: binder-by-name-only
+  namespace: fixtures
+rules:
+  - apiGroups: [""]
+    resources: ["bindings", "pods/binding"]
+    verbs: ["create"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["create", "delete"]

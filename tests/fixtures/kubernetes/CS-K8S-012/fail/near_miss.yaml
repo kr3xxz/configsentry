@@ -1,0 +1,19 @@
+# The second port of the second container, written as a string.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: second-port
+  namespace: fixtures
+spec:
+  containers:
+    - name: web
+      image: registry.example.com/web:3.2.0
+      ports:
+        - containerPort: 8080
+    - name: metrics
+      image: registry.example.com/metrics:1.1.0
+      ports:
+        - containerPort: 9090
+        - containerPort: 9091
+          hostPort: "9091" # expect: CS-K8S-012
+          protocol: TCP

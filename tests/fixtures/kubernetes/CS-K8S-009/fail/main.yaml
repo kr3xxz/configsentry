@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: host-ipc
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: host-ipc}
+  template:
+    metadata:
+      labels: {app: host-ipc}
+    spec:
+      hostIPC: true # expect: CS-K8S-009
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

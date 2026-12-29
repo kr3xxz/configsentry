@@ -1,0 +1,156 @@
+id: CS-AWS-030
+title: EBS volume is not encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_ebs_volume]
+description: >-
+  encrypted is absent or false. A volume created from a snapshot is exempt, and so is one for which
+  the same root enables aws_ebs_encryption_by_default with the same provider and region.
+rationale: >-
+  Data on an unencrypted volume, and on every snapshot taken from it, can be read by anyone who
+  can copy or share the snapshot. Encryption cannot be added to an existing volume in place.
+remediation: >-
+  Set encrypted to true, or enable EBS encryption by default for the account and region so that
+  no volume can be created unencrypted.
+fix_snippet: |
+  resource "aws_ebs_volume" "example" {
+    availability_zone = "eu-west-1a"
+    size              = 50
+    encrypted         = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Elastic Compute Cloud (EC2), EBS volume encryption"
+  - "Amazon EBS User Guide: Amazon EBS encryption"
+fail_when:
+  {path: encrypted, not_equals: true, if_missing: unsafe}
+unless:
+  any:
+    - {path: snapshot_id, exists: true}
+    - any_resource:
+        type: aws_ebs_encryption_by_default
+        same: [provider, region]
+        where: {not: {path: enabled, equals: false}}
+message: "{resource} is not encrypted"
+---
+id: CS-AWS-031
+title: EBS encryption by default is switched off
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_ebs_encryption_by_default]
+description: >-
+  aws_ebs_encryption_by_default sets enabled to false.
+rationale: >-
+  This turns off the account-level guarantee that every new volume and snapshot copy in the
+  region is encrypted, so each volume depends on someone remembering the flag.
+remediation: >-
+  Set enabled to true (or remove the argument, true is the default).
+fix_snippet: |
+  resource "aws_ebs_encryption_by_default" "this" {
+    enabled = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Elastic Compute Cloud (EC2), EBS volume encryption"
+  - "Amazon EBS User Guide: Encryption by default"
+fail_when:
+  {path: enabled, equals: false}
+message: "{resource} switches EBS encryption by default off"
+---
+id: CS-AWS-032
+title: Instance metadata service allows IMDSv1
+severity: MEDIUM
+category: Workload Hardening
+source: terraform
+resource_types: [aws_instance, aws_launch_template, aws_launch_configuration]
+description: >-
+  metadata_options.http_tokens is not "required", so the instance metadata service still
+  answers unauthenticated IMDSv1 requests. For an instance that does not set it, the launch template
+  it uses decides. An instance with the metadata endpoint disabled is exempt.
+rationale: >-
+  IMDSv1 hands the instance role's credentials to any process that can make the instance send
+  one HTTP GET, which is exactly what a server-side request forgery bug provides. IMDSv2 needs
+  a session token obtained with a PUT request, which such bugs usually cannot issue.
+remediation: >-
+  Set http_tokens to "required". Keep http_put_response_hop_limit at 1 unless containers on the
+  instance need the metadata service.
+fix_snippet: |
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+references:
+  - "Amazon EC2 User Guide: Use the Instance Metadata Service to access instance metadata - transition to IMDSv2"
+  - "CIS AWS Foundations Benchmark: Networking / EC2 - instances use IMDSv2"
+fail_when:
+  all:
+    - any:
+        - {path: metadata_options, missing: true}
+        - {path: metadata_options.http_tokens, not_equals: required, if_missing: unsafe}
+    - any:
+        - {path: metadata_options.http_tokens, exists: true}
+        - not:
+            references:
+              type: aws_launch_template
+              via: [launch_template.id, launch_template.name]
+              where:
+                any:
+                  - {path: metadata_options.http_tokens, equals: required}
+                  - {path: metadata_options.http_endpoint, equals: disabled}
+              if_outside: unknown
+unless:
+  {path: metadata_options.http_endpoint, equals: disabled}
+message: "{resource} does not require IMDSv2 (http_tokens is not \"required\")"
+---
+id: CS-AWS-034
+title: Instance block device is not encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_instance, aws_launch_configuration]
+description: >-
+  The instance has no root_block_device block (and no launch template that encrypts its volumes), or
+  its root volume or one of its ebs_block_device volumes does not set encrypted to true. Volumes made
+  from a snapshot are exempt, and so is an instance for which the same root enables
+  aws_ebs_encryption_by_default with the same provider and region.
+rationale: >-
+  The root volume holds configuration, logs and often credentials; data volumes hold the data.
+  Unencrypted, both can be read from any snapshot or image made from the instance.
+remediation: >-
+  Set encrypted to true on root_block_device and every ebs_block_device, or enable EBS
+  encryption by default for the account and region.
+fix_snippet: |
+  root_block_device {
+    encrypted = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Elastic Compute Cloud (EC2), EBS volume encryption"
+  - "Amazon EC2 User Guide: Block device mappings"
+each: true
+fail_when:
+  any:
+    - all:
+        - {path: root_block_device, missing: true}
+        - not:
+            references:
+              type: aws_launch_template
+              via: [launch_template.id, launch_template.name]
+              where: {path: block_device_mappings.ebs.encrypted, equals: true, quantifier: all}
+              if_outside: unknown
+    - any_item:
+        path: "root_block_device[*]"
+        where: {path: encrypted, not_equals: true, if_missing: unsafe}
+    - any_item:
+        path: "ebs_block_device[*]"
+        where:
+          all:
+            - {path: encrypted, not_equals: true, if_missing: unsafe}
+            - {path: snapshot_id, missing: true}
+            - not: {path: no_device, equals: true}
+unless:
+  any_resource:
+    type: aws_ebs_encryption_by_default
+    same: [provider, region]
+    where: {not: {path: enabled, equals: false}}
+message: "{resource} has a block device that is not encrypted"

@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: read-only-root
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        readOnlyRootFilesystem: true

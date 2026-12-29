@@ -1,0 +1,32 @@
+# The whole node file system and the etcd data directory, read-only in every container that
+# mounts them (an init container and a main container).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-metrics
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: node-metrics}
+  template:
+    metadata:
+      labels: {app: node-metrics}
+    spec:
+      initContainers:
+        - name: probe
+          image: registry.example.com/probe:1.0.0
+          volumeMounts:
+            - {name: rootfs, mountPath: /host, readOnly: true}
+      containers:
+        - name: exporter
+          image: registry.example.com/exporter:1.8.2
+          volumeMounts:
+            - {name: rootfs, mountPath: /host/root, readOnly: true}
+            - {name: etcd, mountPath: /var/lib/etcd, readOnly: true}
+      volumes:
+        - name: rootfs
+          hostPath:
+            path: / # expect: CS-K8S-034
+        - name: etcd
+          hostPath:
+            path: /var/lib/etcd # expect: CS-K8S-034

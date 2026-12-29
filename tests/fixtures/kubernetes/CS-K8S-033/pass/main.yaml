@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: fixtures
+data:
+  log_level: info
+  feature_flags: "search,checkout"

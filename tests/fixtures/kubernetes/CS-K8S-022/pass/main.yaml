@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: own-namespace
+  namespace: shop
+spec:
+  selector:
+    matchLabels: {app: own-namespace}
+  template:
+    metadata:
+      labels: {app: own-namespace}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2
+---
+# Objects that are not workloads are outside this rule.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: settings
+data:
+  mode: production

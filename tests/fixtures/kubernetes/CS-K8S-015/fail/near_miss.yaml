@@ -1,0 +1,19 @@
+# Requests are not limits; and a memory limit alone leaves the CPU unlimited.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: partly-limited
+  namespace: fixtures
+spec:
+  containers:
+    - name: requests-only
+      image: registry.example.com/app:1.4.2
+      resources: # expect: CS-K8S-015
+        requests:
+          cpu: 100m
+          memory: 128Mi
+    - name: memory-only
+      image: registry.example.com/app:1.4.2
+      resources:
+        limits: # expect: CS-K8S-015
+          memory: 256Mi

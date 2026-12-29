@@ -1,0 +1,26 @@
+# Values that are slots, not secrets: placeholders (also inside base64), template expressions that a
+# deploy step fills in, a value that repeats its key, and a service account token Secret, which
+# only asks the cluster for a token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: templates
+  namespace: fixtures
+type: Opaque
+data:
+  password: Y2hhbmdlbWU=
+  api-key: PHlvdXItYXBpLWtleT4=
+  empty: ""
+stringData:
+  token: ${API_TOKEN}
+  db-password: "{{ .Values.database.password }}"
+  GOOGLE_API_KEY: GOOGLE_API_KEY_VAL
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: build-robot-token
+  namespace: fixtures
+  annotations:
+    kubernetes.io/service-account.name: build-robot
+type: kubernetes.io/service-account-token

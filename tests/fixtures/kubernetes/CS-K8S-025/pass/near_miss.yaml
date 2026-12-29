@@ -1,0 +1,27 @@
+# Wildcards that are not resource or verb wildcards: any API group with named resources,
+# a non-resource URL pattern, and a path-like resource name.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: named-resources-any-group
+rules:
+  - apiGroups: ["*"]
+    resources: ["deployments", "statefulsets"]
+    verbs: ["get", "list"]
+  - nonResourceURLs: ["/healthz", "/metrics/*"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods/*"]
+    verbs: ["get"]
+---
+# The built-in bootstrap role is created by the cluster itself.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cluster-admin
+  labels:
+    kubernetes.io/bootstrapping: rbac-defaults
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"]

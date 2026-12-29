@@ -1,0 +1,15 @@
+# No namespace here: the kustomization next to this file sets it for every resource.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: namespaced-by-kustomize
+spec:
+  selector:
+    matchLabels: {app: namespaced-by-kustomize}
+  template:
+    metadata:
+      labels: {app: namespaced-by-kustomize}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

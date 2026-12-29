@@ -1,0 +1,293 @@
+id: CS-AWS-040
+title: IAM policy allows all actions on all resources
+severity: CRITICAL
+category: Identity & Access
+source: terraform
+resource_types: [aws_iam_policy, data.aws_iam_policy_document]
+description: >-
+  A policy statement with effect Allow lists the action "*" together with the resource "*", or
+  with NotResource. Policies that grant nothing to an identity are left out: those that name
+  principals, service control policies, and policies that are only used as a permissions boundary.
+rationale: >-
+  This is full administrator access. Any user, role or workload that receives the policy can
+  read every secret, change every resource and create new credentials for itself.
+remediation: >-
+  Replace the wildcards with the specific actions and resource ARNs the workload needs.
+  Start from the AWS managed job-function policies or from IAM Access Analyzer suggestions.
+fix_snippet: |
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject", "s3:ListBucket"]
+      Resource = [aws_s3_bucket.example.arn, "${aws_s3_bucket.example.arn}/*"]
+    }]
+  })
+references:
+  - "CIS AWS Foundations Benchmark: Identity and Access Management - no full \"*:*\" administrative privileges"
+  - "IAM User Guide: Security best practices in IAM - apply least-privilege permissions"
+for_each: "@policy_statements"
+fail_when:
+  all:
+    - {path: actions, regex: '^[*]+(:[*]+)?$', if_computed: safe}
+    - {path: effect, equals: Allow}
+    - any:
+        - {path: resources, regex: '^([*]+|arn:[^:]*:[*]:[*]:[*]:[*])$', if_computed: safe}
+        - {path: not_resources, exists: true}
+    - {path: kind, equals: identity}
+message: "{resource} allows every action on {item.scope} ({label})"
+---
+id: CS-AWS-041
+title: IAM policy allows iam:PassRole on all resources
+severity: HIGH
+category: Identity & Access
+source: terraform
+resource_types:
+  - aws_iam_policy
+  - aws_iam_role_policy
+  - aws_iam_user_policy
+  - aws_iam_group_policy
+  - aws_iam_role
+  - data.aws_iam_policy_document
+description: >-
+  A statement with effect Allow grants iam:PassRole, directly or with a wildcard such as iam:Pass*
+  or iam:*, on the resource "*" or on every role of an account.
+rationale: >-
+  Whoever holds this permission can hand any role in the account, including an administrator
+  role, to a service they control (an EC2 instance, a Lambda function, a CodeBuild project)
+  and then act with that role. It is one of the classic privilege-escalation paths.
+remediation: >-
+  Limit iam:PassRole to the ARNs of the roles that the workload must pass, and add an
+  iam:PassedToService condition for the service that receives them.
+fix_snippet: |
+  {
+    Effect   = "Allow"
+    Action   = "iam:PassRole"
+    Resource = "arn:aws:iam::123456789012:role/app-instance-role"
+    Condition = {
+      StringEquals = { "iam:PassedToService" = "ec2.amazonaws.com" }
+    }
+  }
+references:
+  - "IAM User Guide: Granting a user permissions to pass a role to an AWS service"
+  - "CIS AWS Foundations Benchmark: Identity and Access Management"
+for_each: "@policy_statements(policy, inline_policy.policy)"
+fail_when:
+  all:
+    - {path: pass_role_actions, regex: '.'}
+    - {path: effect, equals: Allow}
+    - any:
+        - path: resources
+          regex: '^([*]+|arn:[^:]*:([*]:[*]:[*]:[*]|iam::[^:]*:([*]+|role/[*]+)))$'
+          if_computed: safe
+        - {path: not_resources, exists: true}
+    - {path: kind, equals: identity}
+message: "{resource} lets its holder pass any role to a service ({value})"
+---
+id: CS-AWS-042
+title: Inline IAM policy grants full administrative access
+severity: CRITICAL
+category: Identity & Access
+source: terraform
+resource_types: [aws_iam_role_policy, aws_iam_user_policy, aws_iam_group_policy, aws_iam_role]
+description: >-
+  An inline policy on a role, user or group has a statement with effect Allow, action "*" and
+  resource "*" (or NotResource).
+rationale: >-
+  The identity is an administrator of the whole account. Inline policies are also easy to
+  miss in reviews and inventories, because they do not appear in the list of managed policies.
+remediation: >-
+  Replace the inline policy with a managed policy that lists the actions and resources the
+  identity needs, and attach that.
+fix_snippet: |
+  resource "aws_iam_role_policy" "example" {
+    name = "read-queue"
+    role = aws_iam_role.example.id
+    policy = jsonencode({
+      Version = "2012-10-17"
+      Statement = [{
+        Effect   = "Allow"
+        Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage"]
+        Resource = aws_sqs_queue.example.arn
+      }]
+    })
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Identity and Access Management - no full \"*:*\" administrative privileges"
+  - "IAM User Guide: Managed policies and inline policies"
+for_each: "@policy_statements(policy, inline_policy.policy)"
+fail_when:
+  all:
+    - {path: actions, regex: '^[*]+(:[*]+)?$', if_computed: safe}
+    - {path: effect, equals: Allow}
+    - any:
+        - {path: resources, regex: '^([*]+|arn:[^:]*:[*]:[*]:[*]:[*])$', if_computed: safe}
+        - {path: not_resources, exists: true}
+    - {path: kind, equals: identity}
+message: "{resource} has an inline policy that allows every action on {item.scope}"
+---
+id: CS-AWS-043
+title: IAM user has a long-lived access key
+severity: MEDIUM
+category: Identity & Access
+source: terraform
+resource_types: [aws_iam_access_key]
+description: >-
+  The configuration creates an access key for an IAM user (and does not set it Inactive).
+rationale: >-
+  An access key never expires on its own, ends up in CI variables, laptops and Terraform state,
+  and works from anywhere on the internet. Leaked access keys are the most common root cause of
+  AWS account compromise.
+remediation: >-
+  Use roles with temporary credentials: instance profiles, IAM Roles Anywhere, or OIDC
+  federation for CI systems. If a key is unavoidable, rotate it on a schedule and scope the
+  user's permissions tightly.
+fix_snippet: |
+  # Let the CI system assume a role through OIDC instead of using a stored key
+  resource "aws_iam_role" "ci" {
+    name               = "ci-deploy"
+    assume_role_policy = data.aws_iam_policy_document.ci_oidc_trust.json
+  }
+references:
+  - "IAM User Guide: Security best practices in IAM - require workloads to use temporary credentials"
+  - "CIS AWS Foundations Benchmark: Identity and Access Management - access keys"
+fail_when:
+  not: {path: status, equals: Inactive}
+message: "{resource} creates a long-lived access key for an IAM user"
+---
+id: CS-AWS-044
+title: AdministratorAccess managed policy is attached
+severity: HIGH
+category: Identity & Access
+source: terraform
+resource_types:
+  - aws_iam_role_policy_attachment
+  - aws_iam_user_policy_attachment
+  - aws_iam_group_policy_attachment
+  - aws_iam_policy_attachment
+  - aws_iam_role_policy_attachments_exclusive
+  - aws_iam_user_policy_attachments_exclusive
+  - aws_iam_group_policy_attachments_exclusive
+  - aws_iam_role
+description: >-
+  The AWS managed policy AdministratorAccess is attached to a role, user or group, by its ARN
+  or through an aws_iam_policy data source that looks it up by name.
+rationale: >-
+  The identity can do anything in the account. For a workload role this turns any application
+  bug into an account takeover; for a user it turns a phished password into one.
+remediation: >-
+  Attach a policy that covers what the identity does. Keep AdministratorAccess for a small
+  break-glass role that requires MFA and is monitored.
+fix_snippet: |
+  resource "aws_iam_role_policy_attachment" "example" {
+    role       = aws_iam_role.example.name
+    policy_arn = aws_iam_policy.least_privilege.arn
+  }
+references:
+  - "IAM User Guide: Security best practices in IAM - apply least-privilege permissions"
+  - "CIS AWS Foundations Benchmark: Identity and Access Management"
+fail_when:
+  any:
+    - {path: policy_arn, regex: ':iam::aws:policy/AdministratorAccess$', if_computed: safe}
+    - {path: policy_arns, regex: ':iam::aws:policy/AdministratorAccess$', if_computed: safe}
+    - {path: managed_policy_arns, regex: ':iam::aws:policy/AdministratorAccess$', if_computed: safe}
+    - references:
+        type: data.aws_iam_policy
+        via: [policy_arn, policy_arns, managed_policy_arns]
+        where:
+          any:
+            - {path: name, equals: AdministratorAccess}
+            - {path: arn, regex: ':iam::aws:policy/AdministratorAccess$'}
+message: "{resource} attaches the AdministratorAccess managed policy"
+---
+id: CS-AWS-045
+title: IAM role can be assumed by any AWS principal
+severity: CRITICAL
+category: Identity & Access
+source: terraform
+resource_types: [aws_iam_role]
+description: >-
+  The role's trust policy has a statement with effect Allow whose principal is "*" (or AWS "*", or
+  everybody but the ones in NotPrincipal), and no condition that tells the callers apart, such as
+  aws:PrincipalOrgID, sts:ExternalId or a range of source addresses.
+rationale: >-
+  Any identity in any AWS account can assume the role and use its permissions. Nothing more
+  than the role's ARN is needed, and ARNs are easy to guess or find.
+remediation: >-
+  Name the service, account or role that must assume the role. For cross-account access add an
+  sts:ExternalId or aws:PrincipalOrgID condition.
+fix_snippet: |
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+references:
+  - "IAM User Guide: How to use trust policies with IAM roles"
+  - "IAM User Guide: The confused deputy problem"
+for_each: "@resolved_policy_statements(assume_role_policy)"
+fail_when:
+  all:
+    - any:
+        - {path: principals, contains: "*", if_computed: safe}
+        - {path: not_principals, exists: true}
+    - {path: effect, equals: Allow}
+    - {path: narrowed, equals: false}
+message: "{resource} can be assumed by any AWS principal"
+---
+id: CS-AWS-046
+title: IAM policy grants a whole service on all resources
+severity: MEDIUM
+category: Identity & Access
+source: terraform
+resource_types:
+  - aws_iam_policy
+  - aws_iam_role_policy
+  - aws_iam_user_policy
+  - aws_iam_group_policy
+  - aws_iam_role
+  - data.aws_iam_policy_document
+description: >-
+  A statement with effect Allow and resource "*", NotResource or every resource of a service
+  ("arn:aws:s3:::*") lists a whole service ("s3:*", "ec2:*", ...), or uses NotAction, which grants
+  every action except the listed ones. iam:* is reported by CS-AWS-041 and "*" by CS-AWS-040.
+rationale: >-
+  A service wildcard includes the destructive and the permission-changing actions of that
+  service, on every resource, and silently grows whenever AWS adds an action. It is rarely
+  what the workload needs.
+remediation: >-
+  List the actions the workload calls and the ARNs it works on. IAM Access Analyzer can
+  generate a policy from CloudTrail activity as a starting point.
+fix_snippet: |
+  {
+    Effect   = "Allow"
+    Action   = ["s3:GetObject", "s3:PutObject"]
+    Resource = "${aws_s3_bucket.example.arn}/*"
+  }
+references:
+  - "IAM User Guide: Security best practices in IAM - apply least-privilege permissions"
+  - "IAM User Guide: IAM JSON policy elements - NotAction"
+for_each: "@policy_statements(policy, inline_policy.policy)"
+fail_when:
+  all:
+    - any:
+        - all:
+            - any:
+                - {path: actions, regex: '^(?!iam:)[a-z0-9-]+:[*]+$', ignore_case: true, if_computed: safe}
+                - {path: not_actions, exists: true}
+            - any:
+                - path: resources
+                  regex: '^([*]+|arn:[^:]*:[^:]*:[^:]*:[^:]*:[*/:]*[*])$'
+                  if_computed: safe
+                - {path: not_resources, exists: true}
+        - all:
+            - {path: actions, regex: '^[*]+(:[*]+)?$', if_computed: safe}
+            - path: resources
+              regex: '^arn:[^:]*:[^:*]+:[^:]*:[^:]*:[*/:]*[*]$'
+              if_computed: safe
+    - {path: effect, equals: Allow}
+    - {path: kind, equals: identity}
+message: "{resource} grants {item.granted} on {item.scope}"

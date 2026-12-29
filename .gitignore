@@ -1,0 +1,31 @@
+# Python
+.venv/
+.venv-checkov/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Public test corpora are cloned by hand in Phase 7; only the source list is tracked
+corpora/*
+!corpora/SOURCES.md
+
+# Build products
+reports/
+scratch/
+
+# pytest temporary folders (kept inside the project, see tests/conftest.py)
+.pytest-tmp/
+
+# Complete chat records of the handover: 27 MB of logs with paths of one computer in them.
+# E-mail addresses are masked in them.
+docs/handover/raw/
+
+# Readable chat exports of the handover: kept on this computer, not published.
+docs/handover/chat_export*.md

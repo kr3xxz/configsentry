@@ -1,0 +1,19 @@
+# stringData instead of data; a placeholder before the real value (the finding is on the real one);
+# and a docker registry credential, which is JSON inside base64.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: database
+  namespace: fixtures
+stringData:
+  username: "<set-me>"
+  password: Fixture-Winter-2026!db # expect: CS-K8S-035
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: registry
+  namespace: fixtures
+type: kubernetes.io/dockerconfigjson
+data:
+  .dockerconfigjson: eyJhdXRocyI6eyJyZWdpc3RyeS5pbnRlcm5hbC50ZXN0Ijp7ImF1dGgiOiJabWw0ZEhWeVpUcG1hWGgwZFhKbExYQmhjM009In19fQ== # expect: CS-K8S-035

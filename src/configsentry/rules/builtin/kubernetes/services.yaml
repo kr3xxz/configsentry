@@ -1,0 +1,123 @@
+id: CS-K8S-023
+title: Service is exposed through a NodePort
+severity: MEDIUM
+category: Network Exposure
+source: kubernetes
+resource_types: [Service]
+description: >-
+  The Service has type NodePort.
+rationale: >-
+  The port is opened on every node of the cluster. Anyone who can reach a node address
+  reaches the workload, without TLS termination, authentication or the filtering an Ingress
+  or load balancer would add.
+remediation: >-
+  Use a ClusterIP Service behind an Ingress, or a LoadBalancer Service with source ranges.
+fix_snippet: |
+  spec:
+    type: ClusterIP
+references:
+  - "Kubernetes documentation: Service - publishing services (ServiceTypes)"
+  - "Kubernetes documentation: Network Policies and cluster networking good practices"
+fail_when:
+  {path: spec.type, equals: NodePort}
+message: "{resource} opens a port on every node (type NodePort)"
+---
+id: CS-K8S-024
+title: LoadBalancer Service is open to any source
+severity: MEDIUM
+category: Network Exposure
+source: kubernetes
+resource_types: [Service]
+description: >-
+  The Service has type LoadBalancer, no annotation that makes the load balancer internal (AWS,
+  the AWS Load Balancer Controller, Google, Azure, Oracle, OpenStack, IBM, Alibaba, Tencent), and
+  loadBalancerSourceRanges is absent, empty or collectively covers 0.0.0.0/0 or ::/0 (without
+  the field, the older source-ranges annotation counts).
+rationale: >-
+  The cloud provider creates an internet-facing load balancer that forwards traffic from
+  anywhere straight to the pods. For anything other than a public web entry point this is
+  unintended exposure.
+remediation: >-
+  Set loadBalancerSourceRanges to the networks that need access, or request an internal load
+  balancer with the provider's annotation.
+fix_snippet: |
+  spec:
+    type: LoadBalancer
+    loadBalancerSourceRanges:
+      - 203.0.113.0/24
+references:
+  - "Kubernetes documentation: Service - type LoadBalancer"
+  - "Kubernetes documentation: Configure Your Cloud Provider's Firewalls - restrict access for LoadBalancer Service"
+fail_when:
+  all:
+    - {path: spec.type, equals: LoadBalancer}
+    - any:
+        - {path: "spec.loadBalancerSourceRanges[*]", missing: true}  # an empty list admits everyone
+        - {path: spec.loadBalancerSourceRanges, cidr_contains_any: ["0.0.0.0/0", "::/0"]}
+        - {path: spec.loadBalancerSourceRanges, cidr_covers_any: ["0.0.0.0/0", "::/0"]}
+unless:
+  any:
+    - path: 'metadata.annotations["service.beta.kubernetes.io/aws-load-balancer-internal"]'
+      regex: '^(?!false$).+'
+      ignore_case: true
+    - {path: 'metadata.annotations["service.beta.kubernetes.io/aws-load-balancer-scheme"]', equals: internal}
+    - {path: 'metadata.annotations["networking.gke.io/load-balancer-type"]', equals: Internal, ignore_case: true}
+    - {path: 'metadata.annotations["cloud.google.com/load-balancer-type"]', equals: Internal, ignore_case: true}
+    - {path: 'metadata.annotations["service.beta.kubernetes.io/azure-load-balancer-internal"]', equals: true}
+    - {path: 'metadata.annotations["service.beta.kubernetes.io/oci-load-balancer-internal"]', equals: true}
+    - path: 'metadata.annotations["service.beta.kubernetes.io/openstack-internal-load-balancer"]'
+      regex: '^true$'
+      ignore_case: true
+    - {path: 'metadata.annotations["service.kubernetes.io/ibm-load-balancer-cloud-provider-ip-type"]', equals: private}
+    - path: 'metadata.annotations["service.beta.kubernetes.io/alibaba-cloud-loadbalancer-address-type"]'
+      equals: intranet
+    - {path: 'metadata.annotations["service.kubernetes.io/qcloud-loadbalancer-internal-subnetid"]', exists: true}
+    - all:  # the AWS Load Balancer Controller makes internal balancers unless told otherwise
+        - {path: 'metadata.annotations["service.beta.kubernetes.io/aws-load-balancer-type"]', in: [external, nlb-ip]}
+        - not: {path: 'metadata.annotations["service.beta.kubernetes.io/aws-load-balancer-scheme"]', equals: internet-facing}
+    - all:  # the older way to restrict the sources; the field above wins when both are there
+        - {path: "spec.loadBalancerSourceRanges[*]", missing: true}
+        - {path: 'metadata.annotations["service.beta.kubernetes.io/load-balancer-source-ranges"]', exists: true}
+        - not:
+            path: 'metadata.annotations["service.beta.kubernetes.io/load-balancer-source-ranges"]'
+            regex: '(^|,)\s*(0[.]0[.]0[.]0/0|::/0)\s*(,|$)'
+message: "{resource} is a LoadBalancer reachable from any address"
+---
+id: CS-K8S-032
+title: Ingress has no TLS
+severity: MEDIUM
+category: Encryption
+source: kubernetes
+resource_types: [Ingress]
+description: >-
+  spec.tls is absent or empty, and no annotation shows that TLS is terminated by the cloud
+  load balancer or set up by the Ingress controller (AWS, Google, Azure Application Gateway,
+  Traefik).
+rationale: >-
+  The hosts of the Ingress are served over plain HTTP. Credentials, cookies and content are
+  readable and changeable on the way.
+remediation: >-
+  Add a tls section with the host names and a certificate Secret (cert-manager can issue and
+  renew it).
+fix_snippet: |
+  spec:
+    tls:
+      - hosts: [shop.example.com]
+        secretName: shop-example-com-tls
+references:
+  - "Kubernetes documentation: Ingress - TLS"
+  - "CIS Kubernetes Benchmark: section 5.7 General Policies"
+fail_when:
+  {path: "spec.tls[*]", missing: true}
+unless:
+  any:
+    - {path: 'metadata.annotations["alb.ingress.kubernetes.io/certificate-arn"]', exists: true}
+    - {path: 'metadata.annotations["ingress.gcp.kubernetes.io/pre-shared-cert"]', exists: true}
+    - {path: 'metadata.annotations["networking.gke.io/managed-certificates"]', exists: true}
+    - {path: 'metadata.annotations["kubernetes.io/ingress.allow-http"]', equals: false}
+    - {path: 'metadata.annotations["alb.ingress.kubernetes.io/listen-ports"]', regex: 'HTTPS'}
+    - {path: 'metadata.annotations["appgw.ingress.kubernetes.io/appgw-ssl-certificate"]', exists: true}
+    - path: 'metadata.annotations["traefik.ingress.kubernetes.io/router.tls"]'
+      regex: '^true$'
+      ignore_case: true
+message: "{resource} serves its hosts without TLS"

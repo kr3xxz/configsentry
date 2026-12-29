@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alert-templates
+  namespace: monitoring
+data:
+  summary: "{{ $labels.instance }} is down"

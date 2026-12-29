@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: public-lb
+  namespace: fixtures
+spec:
+  type: LoadBalancer # expect: CS-K8S-024
+  selector: {app: web}
+  ports:
+    - port: 443
+      targetPort: 8443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: split-range-lb
+  namespace: fixtures
+spec:
+  type: LoadBalancer # expect: CS-K8S-024
+  loadBalancerSourceRanges:
+    - 0.0.0.0/1
+    - 128.0.0.0/1
+  selector: {app: web}
+  ports:
+    - port: 443

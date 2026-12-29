@@ -1,0 +1,210 @@
+id: CS-AWS-010
+title: Security group allows SSH from the internet
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: ["@security_groups"]
+description: >-
+  An inbound rule permits TCP port 22 from every IPv4 or IPv6 address. The address ranges of one
+  rule, and of the rules of one security group, are added up: 0.0.0.0/1 and 128.0.0.0/1 together
+  are the whole internet.
+rationale: >-
+  SSH reachable from the whole internet is scanned continuously. Any weak password, leaked key
+  or unpatched SSH daemon then gives an attacker a shell inside the network.
+remediation: >-
+  Restrict the source to known address ranges or to a bastion security group, or remove the
+  rule and use AWS Systems Manager Session Manager instead of direct SSH.
+fix_snippet: |
+  ingress {
+    description = "SSH from the office network"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["203.0.113.0/24"]
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Networking - no ingress from 0.0.0.0/0 to remote server administration ports"
+  - "Amazon VPC User Guide: Security group rules"
+for_each: "@effective_sg_ingress"
+fail_when:
+  all:
+    - any:
+        - {path: cidrs, cidr_contains_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+        - {path: cidrs, cidr_covers_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+    - port_range_overlaps: {from: from_port, to: to_port, protocol: protocol, ports: [22], protocols: [tcp]}
+unless:
+  {path: all_ports, equals: true}
+message: "{resource} allows SSH (TCP 22) from {value}"
+---
+id: CS-AWS-011
+title: Security group allows RDP from the internet
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: ["@security_groups"]
+description: >-
+  An inbound rule permits port 3389 (TCP or UDP) from every IPv4 or IPv6 address. The address
+  ranges of one rule, and of the rules of one security group, are added up.
+rationale: >-
+  Remote Desktop exposed to the internet is a primary entry point for ransomware operators:
+  it is brute-forced continuously and has a history of pre-authentication vulnerabilities.
+remediation: >-
+  Restrict the source to a VPN or bastion range, or remove the rule and use AWS Systems Manager
+  Fleet Manager or a Remote Desktop Gateway.
+fix_snippet: |
+  ingress {
+    description = "RDP from the VPN range"
+    from_port   = 3389
+    to_port     = 3389
+    protocol    = "tcp"
+    cidr_blocks = ["198.51.100.0/24"]
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Networking - no ingress from 0.0.0.0/0 to remote server administration ports"
+  - "Amazon VPC User Guide: Security group rules"
+for_each: "@effective_sg_ingress"
+fail_when:
+  all:
+    - any:
+        - {path: cidrs, cidr_contains_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+        - {path: cidrs, cidr_covers_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+    - port_range_overlaps: {from: from_port, to: to_port, protocol: protocol, ports: [3389], protocols: [tcp, udp]}
+unless:
+  {path: all_ports, equals: true}
+message: "{resource} allows RDP (3389) from {value}"
+---
+id: CS-AWS-012
+title: Security group allows all ports from the internet
+severity: CRITICAL
+category: Network Exposure
+source: terraform
+resource_types: ["@security_groups"]
+description: >-
+  An inbound rule permits every protocol, or every TCP or UDP port, from every IPv4 or IPv6 address.
+  The address ranges of one rule, and of the rules of one security group, are added up.
+rationale: >-
+  Every service on every instance behind the group is reachable from anywhere: databases,
+  admin consoles, debug ports and whatever is added later. The security group no longer
+  filters anything.
+remediation: >-
+  Replace the rule with one rule per port that must be public (usually only 443), and reach
+  everything else through private networking.
+fix_snippet: |
+  ingress {
+    description = "HTTPS"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Networking - security groups restrict inbound traffic"
+  - "Amazon VPC User Guide: Security group rules"
+for_each: "@effective_sg_ingress"
+fail_when:
+  all:
+    - any:
+        - {path: cidrs, cidr_contains_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+        - {path: cidrs, cidr_covers_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+    - {path: all_ports, equals: true}
+message: "{resource} allows every port from {value}"
+---
+id: CS-AWS-013
+title: Security group allows a database port from the internet
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: ["@security_groups"]
+description: >-
+  An inbound rule from every IPv4 or IPv6 address covers a well-known database port: TCP 1433, 1521,
+  3306, 5432, 5439, 6379, 9042, 9200, 9300, 11211, 27017 or 27018, or UDP 11211. The address ranges
+  of one rule, and of the rules of one security group, are added up.
+rationale: >-
+  Databases and caches are built to be reached by applications, not by the internet. Exposed
+  instances are found by scanners within hours and attacked through weak credentials, missing
+  authentication (Redis, Memcached, Elasticsearch) or unpatched vulnerabilities.
+remediation: >-
+  Allow the port only from the security group of the application tier. For administration use
+  a bastion, a VPN or IAM-authenticated port forwarding through Systems Manager.
+fix_snippet: |
+  ingress {
+    description     = "PostgreSQL from the application tier"
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Networking - security groups restrict inbound traffic"
+  - "Amazon RDS User Guide: Controlling access with security groups"
+for_each: "@effective_sg_ingress"
+fail_when:
+  all:
+    - any:
+        - {path: cidrs, cidr_contains_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+        - {path: cidrs, cidr_covers_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+    - any:
+        - port_range_overlaps:
+            from: from_port
+            to: to_port
+            protocol: protocol
+            ports: [1433, 1521, 3306, 5432, 5439, 6379, 9042, 9200, 9300, 11211, 27017, 27018]
+            protocols: [tcp]
+        - port_range_overlaps: {from: from_port, to: to_port, protocol: protocol, ports: [11211], protocols: [udp]}
+unless:
+  {path: all_ports, equals: true}
+message: "{resource} exposes database ports ({item.ports}) to {value}"
+---
+id: CS-AWS-127
+title: VPC has no flow logs
+severity: LOW
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_vpc]
+description: >-
+  No aws_flow_log in the same configuration points at the VPC through vpc_id.
+rationale: >-
+  Flow logs are the record of which addresses talked to which. Without them, lateral
+  movement, data transfer to unusual destinations and scanning inside the VPC cannot be
+  reconstructed after an incident.
+remediation: >-
+  Add an aws_flow_log for the VPC that writes to CloudWatch Logs or S3.
+fix_snippet: |
+  resource "aws_flow_log" "example" {
+    vpc_id               = aws_vpc.example.id
+    traffic_type         = "ALL"
+    log_destination_type = "s3"
+    log_destination      = aws_s3_bucket.flow_logs.arn
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging - VPC flow logging is enabled in all VPCs"
+  - "Amazon VPC User Guide: Logging IP traffic using VPC Flow Logs"
+fail_when:
+  not: {related: {type: aws_flow_log, via: vpc_id}}
+message: "{resource} has no flow log"
+---
+id: CS-AWS-129
+title: Subnet assigns public IPs automatically
+severity: LOW
+category: Network Exposure
+source: terraform
+resource_types: [aws_subnet]
+description: >-
+  The subnet sets map_public_ip_on_launch to true.
+rationale: >-
+  Every instance launched into the subnet gets a public address unless someone remembers to
+  opt out, so a workload meant to be internal can end up on the internet by default.
+remediation: >-
+  Leave map_public_ip_on_launch off and give public addresses only to the resources that
+  need one (load balancers, NAT gateways, bastions).
+fix_snippet: |
+  resource "aws_subnet" "example" {
+    # ...
+    map_public_ip_on_launch = false
+  }
+references:
+  - "Amazon VPC User Guide: Subnets for your VPC - public IPv4 addressing attribute"
+  - "AWS Well-Architected Framework, Security Pillar: Protect networks"
+fail_when:
+  {path: map_public_ip_on_launch, equals: true}
+message: "{resource} gives every new instance a public IP"

@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: string-false
+  namespace: fixtures
+spec:
+  containers:
+    - name: quoted
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        privileged: "false"
+    - name: word
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        privileged: no
+        allowPrivilegeEscalation: true
+---
+# The word appears as a label and as an env value, not as the security setting.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-in-name-only
+  namespace: fixtures
+  labels:
+    privileged: "true"
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      env:
+        - name: PRIVILEGED
+          value: "true"

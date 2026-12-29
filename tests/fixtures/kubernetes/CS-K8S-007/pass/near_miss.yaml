@@ -1,0 +1,16 @@
+# Looks network-related, but hostNetwork itself is off: a host DNS policy, a host PID
+# namespace (CS-K8S-008) and an annotation that merely mentions the word.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: not-host-network
+  namespace: fixtures
+  annotations:
+    example.com/hostNetwork: "true"
+spec:
+  hostNetwork: false
+  hostPID: true
+  dnsPolicy: ClusterFirstWithHostNet
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

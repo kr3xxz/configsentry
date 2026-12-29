@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-liveness
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: no-liveness}
+  template:
+    metadata:
+      labels: {app: no-liveness}
+    spec:
+      containers:
+        - name: app # expect: CS-K8S-030
+          image: registry.example.com/app:1.4.2
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}

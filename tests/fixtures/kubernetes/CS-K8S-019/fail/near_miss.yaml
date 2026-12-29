@@ -1,0 +1,15 @@
+# A look-alike host, another project on a trusted host, and a different port.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: almost-trusted
+  namespace: fixtures
+spec:
+  initContainers:
+    - name: lookalike
+      image: registry.example.com.attacker.net/app:1.0.0 # expect: CS-K8S-019
+  containers:
+    - name: other-project
+      image: gcr.io/other-project/app:1.0.0 # expect: CS-K8S-019
+    - name: other-port
+      image: registry.example.com:5000/app:1.0.0 # expect: CS-K8S-019

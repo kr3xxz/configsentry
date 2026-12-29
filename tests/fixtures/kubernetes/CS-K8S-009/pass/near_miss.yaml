@@ -1,0 +1,19 @@
+# A memory-backed emptyDir at /dev/shm gives the pod its own shared memory.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: private-shm
+  namespace: fixtures
+spec:
+  hostIPC: false
+  hostPID: true
+  volumes:
+    - name: dshm
+      emptyDir:
+        medium: Memory
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - name: dshm
+          mountPath: /dev/shm

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: Pod
+    metadata:
+      name: one
+    spec:
+      containers:
+        - name: c
+          image: nginx
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: cfg
+      namespace: tools
+    data:
+      key: value

@@ -1,0 +1,14 @@
+# Sharing the process namespace between the containers of one pod is not the host's.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: shared-within-pod
+  namespace: fixtures
+spec:
+  shareProcessNamespace: true
+  hostIPC: true
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+    - name: debugger
+      image: registry.example.com/debug:0.3.0

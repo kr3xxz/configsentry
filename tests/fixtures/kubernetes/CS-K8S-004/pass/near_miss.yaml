@@ -1,0 +1,29 @@
+# Enforced once at pod level; a container that pins a non-zero UID instead; and a container
+# that runs as UID 0, which is CS-K8S-003, not this rule.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: inherited-non-root
+  namespace: fixtures
+spec:
+  securityContext:
+    runAsNonRoot: true
+  containers:
+    - name: inherits
+      image: registry.example.com/app:1.4.2
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fixed-uid
+  namespace: fixtures
+spec:
+  containers:
+    - name: uid-only
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        runAsUser: 10001
+    - name: root-uid
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        runAsUser: 0

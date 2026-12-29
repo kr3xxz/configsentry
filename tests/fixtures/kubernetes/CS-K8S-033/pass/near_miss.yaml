@@ -1,0 +1,16 @@
+# Keys that mention secrets but hold policy names, object names, URLs and references to
+# environment variables.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: looks-secret
+  namespace: fixtures
+data:
+  password_policy: strict
+  secret_name: app-credentials
+  token_url: https://auth.example.org/oauth/token
+  application.properties: |
+    spring.datasource.username=app
+    spring.datasource.password=${DB_PASSWORD}
+    security.token.ttl=3600
+    security.token.issuer=https://auth.example.org

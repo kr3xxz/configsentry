@@ -1,0 +1,32 @@
+# A custom local profile on the container, and the pre-1.19 annotation on a pod template.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: localhost-profile
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: profiles/app.json
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-annotation
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: legacy-annotation}
+  template:
+    metadata:
+      labels: {app: legacy-annotation}
+      annotations:
+        seccomp.security.alpha.kubernetes.io/pod: runtime/default
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

@@ -1,0 +1,10 @@
+resource "aws_ssm_parameter" "deploy_key" {
+  name  = "/cs-fixture/deploy-key" # expect: CS-SEC-003 +3
+  type  = "SecureString"
+  value = <<EOF
+-----BEGIN RSA PRIVATE KEY-----
+FIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE0
+FIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTUREFIXTURE1
+-----END RSA PRIVATE KEY-----
+EOF
+}

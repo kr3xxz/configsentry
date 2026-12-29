@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ok-before-error
+spec:
+  containers:
+    - name: c
+      image: nginx
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: broken
+  labels: [unclosed
+spec: {}

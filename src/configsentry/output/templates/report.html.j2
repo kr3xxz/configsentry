@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+{% set scan = report.scan %}
+{% set summary = report.summary %}
+{% macro sev_icon(severity) -%}
+<svg class="sev-icon" aria-hidden="true"><use href="#sev-{{ severity|lower }}"></use></svg>
+{%- endmacro %}
+{% macro state_badge(finding) -%}
+{% if finding.state != "open" %}<span class="state state-{{ finding.state }}">{{ view.state_label[finding.state] }}</span>{% endif %}
+{%- endmacro %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{ script_hash }}'; style-src '{{ style_hash }}'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="ConfigSentry {{ report.tool.version }}">
+<title>ConfigSentry report</title>
+<style>{{ style }}</style>
+<script>{{ script }}</script>
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+{% for tile in view.tiles %}
+  <symbol id="sev-{{ tile.severity|lower }}" viewBox="0 0 18 14">
+{% for bar in range(4) %}
+    <rect class="{{ "on" if bar < view.level[tile.severity] else "off" }}" x="{{ bar * 5 }}" y="{{ 9 - bar * 3 }}" width="3" height="{{ 5 + bar * 3 }}" rx="1"></rect>
+{% endfor %}
+  </symbol>
+{% endfor %}
+</svg>
+<header id="bar" class="bar">
+  <div class="bar-in">
+    <svg class="brand" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path class="brand-shield" d="M12 1.9l8.2 3v6.4c0 5-3.3 9-8.2 10.9-4.9-1.9-8.2-5.9-8.2-10.9V4.9z"></path>
+      <path class="brand-mark" d="M8.2 12.1l2.7 2.7 4.9-5.4"></path>
+    </svg>
+    <h1>ConfigSentry report</h1>
+    <a id="bar-verdict" class="bar-verdict bar-verdict-{{ view.gate_result }}" href="#gate" data-result="{{ view.gate_result }}"><strong>{{ "FAIL" if view.gate_result == "fail" else "PASS" }}</strong> <span>{{ view.gate_text }}</span></a>
+    <button type="button" id="theme-toggle" class="icon-button needs-js" title="Switch theme">
+      <svg class="i-sun" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="3.4"></circle><path d="M10 2.2v2.1M10 15.7v2.1M2.2 10h2.1M15.7 10h2.1M4.5 4.5L6 6M14 14l1.5 1.5M4.5 15.5L6 14M14 6l1.5-1.5"></path></svg>
+      <svg class="i-moon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M16.4 12.1A6.9 6.9 0 0 1 7.9 3.6a6.9 6.9 0 1 0 8.5 8.5z"></path></svg>
+      <span id="theme-label" class="sr">Switch to dark theme</span>
+    </button>
+  </div>
+</header>
+<div class="page">
+<main>
+
+<noscript><p class="notice-box">JavaScript is off, so the whole report is shown on one page. Tabs, filters and search need JavaScript.</p></noscript>
+
+<section class="summary" aria-label="Summary">
+  <div class="lead">
+    <div id="gate" class="gate gate-{{ view.gate_result }}" data-result="{{ view.gate_result }}" role="status">
+      <span class="word"><strong>{{ "FAIL" if view.gate_result == "fail" else "PASS" }}</strong>
+{% if view.gate_result == "fail" %}
+        <svg class="pencil" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M171 15C132 3 54-1 24 17-6 35 4 66 62 74c60 8 126-3 133-31C201 20 154 7 98 8 84 8 70 10 58 14"></path></svg>
+{% else %}
+        <svg class="pencil" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M5 70c58-7 126-8 190-4-46 2-104 5-146 11"></path></svg>
+{% endif %}
+      </span>
+      <span class="why">{{ view.gate_text }}</span>
+    </div>
+    <dl id="scan-meta" class="meta">
+      <div><dt>Path</dt><dd class="path">{{ scan.root }}</dd></div>
+      <div><dt>Scanned</dt><dd><time datetime="{{ scan.started_at }}">{{ view.scanned }}</time>, took {{ scan.duration_s }} s</dd></div>
+      <div><dt>Scope</dt><dd>{{ view.scope }} ({{ view.files_split }})</dd></div>
+      <div><dt>Tool</dt><dd>ConfigSentry {{ report.tool.version }}</dd></div>
+      <div><dt>Baseline applied</dt><dd><span class="baseline">{{ "Yes" if scan.baseline else "No" }}</span></dd></div>
+{% if scan.plan is defined %}
+      <div><dt>Terraform plan</dt><dd><span class="plan-file">{{ scan.plan }}</span></dd></div>
+{% endif %}
+    </dl>
+  </div>
+
+  <div class="kpis{% if [summary.open, summary.needs_review, summary.suppressed, summary.baselined, summary.internet_exposed]|max > 9999 %} long{% endif %}">
+    <div class="hero">
+      <span id="count-open" class="hero-value">{{ summary.open }}</span>
+      <span class="hero-label">open {{ "finding" if summary.open == 1 else "findings" }}</span>
+    </div>
+    <button type="button" class="stat" data-status="needs_review">
+      <span id="count-needs-review" class="value">{{ summary.needs_review }}</span><span class="label">Need review</span>
+    </button>
+    <button type="button" class="stat" data-status="suppressed">
+      <span id="count-suppressed" class="value">{{ summary.suppressed }}</span><span class="label">Suppressed</span>
+    </button>
+    <button type="button" class="stat" data-status="baselined">
+      <span id="count-baselined" class="value">{{ summary.baselined }}</span><span class="label">In baseline</span>
+    </button>
+    <div class="stat">
+      <span id="count-internet" class="value">{{ summary.internet_exposed }}</span><span class="label">Internet-exposed resources</span>
+    </div>
+    <div class="stat">
+      <span id="count-highest-risk" class="value">{{ "%.1f"|format(summary.highest_risk) }}</span><span class="label">Highest risk score (0-100)</span>
+    </div>
+  </div>
+
+  <div class="cards">
+    <section class="card map-card" aria-labelledby="map-title">
+      <h2 id="map-title">Exposure and risk <span class="muted">{% if view.map %}{{ view.map.count }} of {{ report.resources|length }} resources have a finding{% endif %}</span></h2>
+{% if view.map %}
+      <div id="exposure-map" class="map-bands" role="group" aria-label="Resources with a finding, by exposure and risk score">
+{% for band in view.map.bands %}
+        <div class="band band-{{ band.exposure }}" data-exposure="{{ band.exposure }}">
+          <span class="band-label"><span class="dot dot-{{ band.exposure }}"></span><span class="band-name">{{ band.label }}</span> <span class="band-count">{{ band.count }}</span></span>
+          <span class="plane"><svg class="map" width="100%" height="{{ band.height }}">
+{% for cell in band.cells %}
+            <g class="cell s{{ cell.step }}" role="button" tabindex="{{ 0 if loop.first and band.exposure == view.map.first else -1 }}" aria-label="{{ band.label }}, risk score {{ cell.low }} to {{ cell.high }}: {{ cell.count }} {{ "resource" if cell.count == 1 else "resources" }}. Press Enter to show {{ "it" if cell.count == 1 else "them" }}." data-low="{{ cell.low }}" data-high="{{ cell.high }}" data-count="{{ cell.count }}" data-names="{{ cell.names }}"><rect class="hit" x="{{ cell.x }}" y="0" width="{{ cell.width }}" height="100%"></rect>{% for y in cell.dots %}<circle class="dot" cx="{{ cell.middle }}" cy="{{ y }}" r="5"></circle>{% endfor %}{% if band.exposure == "internet" %}<circle class="ping" cx="{{ cell.middle }}" cy="{{ cell.dots[-1] }}" r="5"></circle>{% endif %}{% if cell.more %}<text x="{{ cell.middle }}" y="{{ cell.top }}">+{{ cell.more }}</text>{% endif %}</g>
+{% endfor %}
+          </svg></span>
+        </div>
+{% endfor %}
+        <div class="map-axis" aria-hidden="true"><span class="axis-name">Risk score</span><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span></div>
+        <span class="scanline" aria-hidden="true"></span>
+      </div>
+{% else %}
+      <p class="empty">No resource has a finding.</p>
+{% endif %}
+    </section>
+
+    <section class="card severity-card" aria-labelledby="severity-title">
+      <h2 id="severity-title">Open findings by severity</h2>
+      <div class="segbar">
+        <svg id="severity-bar" width="100%" height="8" role="img" aria-label="Open findings by severity: {{ view.severity_summary }}">
+          <rect class="track" x="0" y="0" width="100%" height="8"></rect>
+{% for segment in view.segments %}
+          <rect class="seg sev-{{ segment.severity|lower }}" x="{{ segment.x }}" y="0" width="{{ segment.width }}" height="8" data-severity="{{ segment.severity }}" data-count="{{ segment.count }}"><title>{{ segment.title }}</title></rect>
+{% endfor %}
+        </svg>
+      </div>
+      <div class="tiles">
+{% for tile in view.tiles %}
+        <button type="button" class="sev-tile" data-severity="{{ tile.severity }}" data-count="{{ tile.count }}" title="Show {{ tile.label|lower }} findings">
+          {{ sev_icon(tile.severity) }}<span class="label">{{ tile.label }}</span><span class="value">{{ tile.count }}</span>
+        </button>
+{% endfor %}
+      </div>
+    </section>
+
+    <figure class="card chart">
+      <figcaption><h2>Open findings by category</h2></figcaption>
+{% if view.chart %}
+      <div id="category-chart" class="bars" role="group" aria-label="Open findings by category">
+{% for row in view.chart.rows %}
+        <div class="bar-row" tabindex="0" role="button" aria-label="{{ row.category }}: {{ row.count }} open ({{ row.split }}). Press Enter to filter the findings." data-category="{{ row.category }}" data-count="{{ row.count }}" data-split="{{ row.split }}" data-by="{{ row.by }}">
+          <span class="name">{{ row.category }}</span>
+          <span class="plot"><svg width="{{ row.width }}" height="{{ view.chart.bar_height }}" aria-hidden="true" focusable="false"><rect class="bar" width="100%" height="{{ view.chart.bar_height }}" rx="4"></rect><rect class="bar" width="4" height="{{ view.chart.bar_height }}"></rect><rect class="part" width="100%" height="{{ view.chart.bar_height }}" rx="2"></rect></svg><span class="value">{{ row.count }}</span></span>
+        </div>
+{% endfor %}
+      </div>
+      <details class="table-view">
+        <summary>View as table</summary>
+        <table id="category-table" class="plain">
+          <thead>
+            <tr><th scope="col">Category</th><th scope="col">Open</th>{% for tile in view.tiles %}<th scope="col">{{ tile.label }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+{% for row in view.chart.rows %}
+            <tr><th scope="row">{{ row.category }}</th><td>{{ row.count }}</td>{% for tile in view.tiles %}<td>{{ row.by_severity[tile.severity] }}</td>{% endfor %}</tr>
+{% endfor %}
+          </tbody>
+        </table>
+      </details>
+{% else %}
+      <p class="empty">No open findings.</p>
+{% endif %}
+    </figure>
+  </div>
+</section>
+
+<div class="tabs-wrap needs-js">
+<div class="tabs needs-js" role="tablist" aria-label="Report sections">
+  <span class="tab-ink" aria-hidden="true"></span>
+  <button type="button" role="tab" id="tab-findings" data-tab="findings" aria-controls="panel-findings" aria-selected="true">Findings <span class="count">{{ view.tab_counts.findings }}</span></button>
+  <button type="button" role="tab" id="tab-review" data-tab="review" aria-controls="panel-findings" aria-selected="false" tabindex="-1">Needs review <span class="count">{{ view.tab_counts.review }}</span></button>
+  <button type="button" role="tab" id="tab-suppressed" data-tab="suppressed" aria-controls="panel-findings" aria-selected="false" tabindex="-1">Suppressed <span class="count">{{ view.tab_counts.suppressed }}</span></button>
+  <button type="button" role="tab" id="tab-resources" data-tab="resources" aria-controls="panel-resources" aria-selected="false" tabindex="-1">Resources <span class="count">{{ view.tab_counts.resources }}</span></button>
+  <button type="button" role="tab" id="tab-rules" data-tab="rules" aria-controls="panel-rules" aria-selected="false" tabindex="-1">Rules <span class="count">{{ view.tab_counts.rules }}</span></button>
+  <button type="button" role="tab" id="tab-notices" data-tab="notices" aria-controls="panel-notices" aria-selected="false" tabindex="-1">Notices <span class="count">{{ view.tab_counts.notices }}</span></button>
+</div>
+</div>
+
+<section id="panel-findings" class="panel active" role="tabpanel" aria-label="Findings">
+  <h2 class="panel-title">Findings</h2>
+  <div id="finding-filters" class="filters needs-js">
+    <label class="field grow search" for="q"><span class="field-name">Search</span>
+      <span class="search-box"><svg class="i-search" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5l3.4 3.4"></path></svg><input type="search" id="q" placeholder="Rule, resource, file or text" autocomplete="off" spellcheck="false" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd></span>
+    </label>
+    <fieldset class="field">
+      <legend class="field-name">Severity</legend>
+      <div class="chips">
+{% for tile in view.tiles %}
+        <label class="chip"><input type="checkbox" name="severity" value="{{ tile.severity }}" checked>{{ sev_icon(tile.severity) }}<span>{{ tile.label }}</span></label>
+{% endfor %}
+      </div>
+    </fieldset>
+    <label class="field" for="f-category"><span class="field-name">Category</span>
+      <select id="f-category">
+        <option value="">All categories</option>
+{% for category in view.categories %}
+        <option value="{{ category }}">{{ category }}</option>
+{% endfor %}
+      </select>
+    </label>
+    <label class="field" for="f-status"><span class="field-name">Status</span>
+      <select id="f-status">
+        <option value="open" selected>Open</option>
+        <option value="needs_review">Needs review</option>
+        <option value="suppressed">Suppressed</option>
+        <option value="baselined">In baseline</option>
+        <option value="all">All</option>
+      </select>
+    </label>
+    <label class="field" for="f-file"><span class="field-name">File</span>
+      <select id="f-file">
+        <option value="">All files</option>
+{% for file in view.files %}
+        <option value="{{ file }}">{{ file }}</option>
+{% endfor %}
+      </select>
+    </label>
+    <button type="button" id="reset" class="ghost">Reset</button>
+    <p id="shown" class="shown" aria-live="polite"></p>
+  </div>
+  <p id="view-note" class="view-note needs-js" hidden></p>
+{% if report.findings %}
+  <table class="grid findings" aria-label="Findings">
+    <thead>
+      <tr><th scope="col">Severity</th><th scope="col">Rule</th><th scope="col">Resource</th><th scope="col">Location</th><th scope="col">Finding</th><th scope="col"><span class="sr">Details</span></th></tr>
+    </thead>
+    <tbody>
+{% for finding in report.findings %}
+      <tr class="finding" id="f{{ loop.index }}" data-severity="{{ finding.severity }}" data-category="{{ finding.category }}" data-state="{{ finding.state }}" data-file="{{ finding.file }}" data-rule="{{ finding.rule_id }}" data-on="{{ view.numbers.get(finding.resource_id, "") }}">
+        <td class="sev">{{ sev_icon(finding.severity) }}<span>{{ finding.severity|capitalize }}</span></td>
+        <td class="rule"><code>{{ finding.rule_id }}</code></td>
+        <td class="res"><span class="res-name">{{ finding.resource }}</span><span class="muted">{{ finding.resource_type }}</span></td>
+        <td class="loc"><code>{% for part in finding.file.split("/") %}{{ part }}{% if not loop.last %}/<wbr>{% endif %}{% endfor %}:{{ finding.line }}</code></td>
+        <td class="msg">
+          <span class="message">{{ finding.message }}</span>
+{% if finding.fails_gate %}
+          <span class="tag">fails the scan</span>
+{% endif %}
+{% if finding.state != "open" %}
+          <span class="state-line">{{ state_badge(finding) }}{% if finding.suppression_reason %} <span class="reason">{{ finding.suppression_reason }}</span>{% endif %}</span>
+{% endif %}
+        </td>
+        <td class="more"><button type="button" class="expand ghost needs-js" aria-expanded="false" aria-controls="fd{{ loop.index }}" aria-label="Details: {{ finding.rule_id }}, {{ finding.resource }}, line {{ finding.line }}">Details</button></td>
+      </tr>
+      <tr class="detail" id="fd{{ loop.index }}">
+        <td colspan="6">
+          <div class="detail-wrap">
+          <div class="detail-grid">
+            <div class="block">
+              <h4>{{ finding.title }}</h4>
+{% if finding.evidence and not finding.parts %}
+              <p class="evidence"><span class="k">Evidence</span> <code>{{ finding.evidence }}</code></p>
+{% endif %}
+{% if finding.parts %}
+              <p class="k">Built from</p>
+              <ul class="parts">
+{% for part in finding.parts %}
+                <li>{{ part }}</li>
+{% endfor %}
+              </ul>
+{% endif %}
+{% if finding.notes %}
+              <ul class="notes">
+{% for note in finding.notes %}
+                <li>{{ note }}</li>
+{% endfor %}
+              </ul>
+{% endif %}
+              <p class="muted small">{{ finding.category }}{% if finding.path and finding.path not in finding.evidence %} &middot; attribute <code>{{ finding.path }}</code>{% endif %} &middot; fingerprint <code>{{ finding.fingerprint }}</code></p>
+            </div>
+            <div class="block">
+              <h4>Code</h4>
+{% if finding.get("excerpt") %}
+              <pre class="excerpt">{% for line in finding.excerpt %}<span class="ln{% if line.hit %} hit{% endif %}" data-n="{{ line.line }}">{{ line.text }}</span>{% endfor %}</pre>
+{% else %}
+              <p class="muted">Line {{ finding.line }} (no source excerpt available).</p>
+{% endif %}
+            </div>
+            <div class="block wide rule-slot" data-rule="{{ finding.rule_id }}">
+              <a class="rule-link" href="#rule-{{ finding.rule_id }}">{{ finding.rule_id }}: why it matters and how to fix it</a>
+            </div>
+          </div>
+          </div>
+        </td>
+      </tr>
+{% endfor %}
+      <tr id="no-match" class="no-match" hidden><td colspan="6"><p>No findings match these filters.</p><button type="button" class="clear-filters ghost needs-js" data-scope="findings">Clear filters</button></td></tr>
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty">No findings. Nothing in the scanned files matched a rule.</p>
+{% endif %}
+</section>
+
+<section id="panel-resources" class="panel" role="tabpanel" aria-label="Resources">
+  <h2 class="panel-title">Resources by risk</h2>
+  <div id="resource-filters" class="filters needs-js">
+    <label class="field grow search" for="rq"><span class="field-name">Search</span>
+      <span class="search-box"><svg class="i-search" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.6"></circle><path d="M10.5 10.5l3.4 3.4"></path></svg><input type="search" id="rq" placeholder="Resource, type or file" autocomplete="off" spellcheck="false" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd></span>
+    </label>
+    <label class="field" for="r-exposure"><span class="field-name">Exposure</span>
+      <select id="r-exposure">
+        <option value="">Any exposure</option>
+        <option value="internet">Internet</option>
+        <option value="unknown">Unknown</option>
+        <option value="internal">Internal</option>
+      </select>
+    </label>
+    <label class="check" for="r-hide-clean"><input type="checkbox" id="r-hide-clean" checked> Hide resources without findings</label>
+    <p id="r-shown" class="shown" aria-live="polite"></p>
+  </div>
+{% if report.resources %}
+  <table class="grid resources" aria-label="Resources">
+    <thead>
+      <tr><th scope="col">Risk score</th><th scope="col">Resource</th><th scope="col">Exposure</th><th scope="col">Sensitive</th><th scope="col">Findings</th><th scope="col"><span class="sr">Details</span></th></tr>
+    </thead>
+    <tbody>
+{% for resource in report.resources %}
+      <tr class="resource" id="r{{ loop.index }}" data-exposure="{{ resource.exposure }}" data-score="{{ "%.1f"|format(resource.score) }}" data-findings="{{ resource.findings }}">
+        <td class="score">
+          <span class="num">{{ "%.1f"|format(resource.score) }}</span>
+          <span class="meter-box"><svg class="meter" width="100%" height="8" role="img" aria-label="Risk score {{ "%.1f"|format(resource.score) }} of 100"><rect class="track" x="0" y="0" width="100%" height="8"></rect><rect class="fill" x="0" y="0" width="{{ "%.1f"|format(resource.score) }}%" height="8"></rect></svg></span>
+        </td>
+        <td class="res"><span class="res-name">{{ resource.resource }}</span><span class="muted">{{ resource.resource_type }} &middot; <code>{{ resource.file }}:{{ resource.line }}</code></span></td>
+        <td class="exposure"><span class="pill"><span class="dot dot-{{ resource.exposure }}"></span>{{ resource.exposure|capitalize }}</span></td>
+        <td class="sensitive">{% if resource.sensitive %}{{ resource.sensitivity_reason }}{% else %}<span class="muted">No</span>{% endif %}</td>
+        <td class="count">{{ resource.findings }}</td>
+        <td class="more"><button type="button" class="expand ghost needs-js" aria-expanded="false" aria-controls="rd{{ loop.index }}" aria-label="Details: {{ resource.resource }}">Details</button></td>
+      </tr>
+      <tr class="detail" id="rd{{ loop.index }}">
+        <td colspan="6">
+          <div class="detail-wrap">
+          <div class="detail-grid">
+            <div class="block">
+              <h4>Exposure: {{ resource.exposure }}</h4>
+{% if view.paths[resource.resource_id] %}
+              <ol class="path">
+{% for step in view.paths[resource.resource_id] %}
+                <li>{{ step }}</li>
+{% endfor %}
+              </ol>
+              <p class="muted small">Read from the top: each line is reached through the next one.</p>
+{% else %}
+              <p class="muted">No exposure path is modelled for this resource type.</p>
+{% endif %}
+            </div>
+            <div class="block">
+              <h4>How the score is built</h4>
+{% if resource.factors %}
+              <ul class="factors">
+{% for factor in resource.factors %}
+                <li>{{ factor }}</li>
+{% endfor %}
+              </ul>
+{% else %}
+              <p class="muted">No counted findings, so the score is 0.</p>
+{% endif %}
+            </div>
+            <div class="block wide">
+              <h4>Findings on this resource</h4>
+{% if view.by_resource.get(resource.resource_id) %}
+              <ul class="resource-findings">
+{% for finding in view.by_resource[resource.resource_id] %}
+                <li>{{ sev_icon(finding.severity) }}<code>{{ finding.rule_id }}</code> {{ finding.title }} <span class="muted">line {{ finding.line }}</span> {{ state_badge(finding) }}</li>
+{% endfor %}
+              </ul>
+              <button type="button" class="show-findings ghost needs-js" data-resource="{{ resource.resource }}" data-on="{{ view.numbers[resource.resource_id] }}">Show these in the findings table</button>
+{% else %}
+              <p class="muted">None.</p>
+{% endif %}
+            </div>
+          </div>
+          </div>
+        </td>
+      </tr>
+{% endfor %}
+      <tr id="r-no-match" class="no-match" hidden><td colspan="6"><p>No resources match these filters.</p><button type="button" class="clear-filters ghost needs-js" data-scope="resources">Clear filters</button></td></tr>
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty">No resources with a risk entry.</p>
+{% endif %}
+</section>
+
+<section id="panel-rules" class="panel rule-list" role="tabpanel" aria-label="Rules">
+  <h2 class="panel-title">Rules that reported something</h2>
+{% if report.rules %}
+{% for rule in report.rules %}
+  <article class="rule-card" id="rule-{{ rule.id }}" data-rule="{{ rule.id }}">
+    <h3>{{ sev_icon(rule.severity) }}<code>{{ rule.id }}</code> <span class="rule-title">{{ rule.title }}</span> <span class="muted">{{ rule.severity|capitalize }} &middot; {{ rule.category }} &middot; {{ view.finding_word(rule.findings) }}</span></h3>
+    <div class="rule-body">
+      <div class="rule-text">
+        <h4>What it checks</h4>
+        <p>{{ rule.description }}</p>
+        <h4>Why it matters</h4>
+        <p>{{ rule.why }}</p>
+        <h4>How to fix</h4>
+        <p>{{ rule.remediation }}</p>
+      </div>
+      <div class="rule-fix">
+{% if rule.fix_snippet %}
+        <div class="snippet-box">
+          <button type="button" class="copy ghost needs-js">Copy</button>
+          <pre class="snippet"><code>{{ rule.fix_snippet }}</code></pre>
+        </div>
+{% endif %}
+        <h4>References</h4>
+        <ul class="refs">
+{% for reference in rule.references %}
+          <li>{% if reference in view.links %}<a class="ref" href="{{ reference }}" rel="noopener noreferrer">{{ reference }}</a>{% else %}{{ reference }}{% endif %}</li>
+{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </article>
+{% endfor %}
+{% else %}
+  <p class="empty">No rule reported anything.</p>
+{% endif %}
+</section>
+
+<section id="panel-notices" class="panel" role="tabpanel" aria-label="Notices">
+  <h2 class="panel-title">Notices about the scan</h2>
+{% if report.notices %}
+  <table class="grid notices" aria-label="Notices about the scan">
+    <thead>
+      <tr><th scope="col">Kind</th><th scope="col">Location</th><th scope="col">Message</th></tr>
+    </thead>
+    <tbody>
+{% for notice in report.notices %}
+      <tr class="notice" data-kind="{{ notice.kind }}">
+        <td>{{ view.notice_label.get(notice.kind, notice.kind) }}</td>
+        <td>{% if notice.file %}<code>{{ notice.file }}{% if notice.line %}:{{ notice.line }}{% endif %}</code>{% endif %}</td>
+        <td>{{ notice.message }}</td>
+      </tr>
+{% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty">No notices: every file was read and parsed.</p>
+{% endif %}
+</section>
+
+</main>
+<footer class="foot">
+  <p>Generated by ConfigSentry {{ report.tool.version }}. Static analysis of files only: no cloud account was contacted and nothing in the scanned files was executed. The risk score is a ranking aid, not a probability.</p>
+</footer>
+
+</div>
+<button type="button" id="to-top" class="to-top needs-js" aria-label="Back to the top"><svg class="ring" viewBox="0 0 46 46" width="46" height="46" aria-hidden="true" focusable="false"><circle cx="23" cy="23" r="21"></circle><circle class="far" cx="23" cy="23" r="21" pathLength="1"></circle></svg><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 13V3.4M3.6 7.6L8 3.2l4.4 4.4"></path></svg></button>
+<div id="tooltip" class="tooltip" role="tooltip" hidden><strong id="tip-count"></strong><span id="tip-name"></span><div id="tip-split"></div></div>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# Source ranges are listed, but one of them is the whole internet; and an "internal"
+# annotation that is explicitly false.
+apiVersion: v1
+kind: Service
+metadata:
+  name: open-range
+  namespace: fixtures
+spec:
+  type: LoadBalancer # expect: CS-K8S-024
+  loadBalancerSourceRanges:
+    - 203.0.113.0/24
+    - 0.0.0.0/0
+  selector: {app: web}
+  ports:
+    - port: 443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-false
+  namespace: fixtures
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-internal: "false"
+spec:
+  type: LoadBalancer # expect: CS-K8S-024
+  selector: {app: web}
+  ports:
+    - port: 443

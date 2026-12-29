@@ -1,0 +1,18 @@
+# Written as a quoted string, on the container and on the init container.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: quoted-false
+  namespace: fixtures
+spec:
+  initContainers:
+    - name: init
+      image: registry.example.com/init:2.0.0
+      securityContext:
+        allowPrivilegeEscalation: "false"
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        allowPrivilegeEscalation: "false"
+        privileged: false

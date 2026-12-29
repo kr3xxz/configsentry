@@ -1,0 +1,23 @@
+# TLS is terminated by the cloud load balancer with a certificate named in an annotation,
+# so there is no tls section in the Ingress itself.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: alb-certificate
+  namespace: fixtures
+  annotations:
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:eu-west-1:123456789012:certificate/11111111-2222-3333-4444-555555555555
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
+spec:
+  ingressClassName: alb
+  rules:
+    - host: shop.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

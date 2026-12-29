@@ -1,0 +1,30 @@
+# Names that mention secrets but hold a file path, a duration, an object name, nothing,
+# or a placeholder.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: not-secrets
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      env:
+        - name: DB_PASSWORD_FILE
+          value: /run/secrets/db_password
+        - name: TOKEN_TTL
+          value: "3600"
+        - name: SECRET_NAME
+          value: app-credentials
+        - name: DB_PASSWORD
+          value: ""
+        - name: API_KEY
+          value: changeme
+        - name: AUTH_TOKEN
+          value: $(TOKEN_FROM_SECRET)
+        # Regression (Phase 7, microservices-demo): a value that repeats the variable's own name
+        # is a placeholder to be replaced, not a key.
+        - name: GOOGLE_API_KEY
+          value: GOOGLE_API_KEY_VAL
+        - name: SESSION_SECRET
+          value: your-session-secret-goes-here

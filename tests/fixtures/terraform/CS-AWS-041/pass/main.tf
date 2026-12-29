@@ -1,0 +1,11 @@
+resource "aws_iam_policy" "pass_one_role" {
+  name = "pass-one-role"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "iam:PassRole"
+      Resource = "arn:aws:iam::123456789012:role/app-instance-role"
+    }]
+  })
+}

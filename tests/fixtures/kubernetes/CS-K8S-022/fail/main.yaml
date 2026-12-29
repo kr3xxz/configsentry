@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: in-default
+  namespace: default # expect: CS-K8S-022
+spec:
+  selector:
+    matchLabels: {app: in-default}
+  template:
+    metadata:
+      labels: {app: in-default}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: escalation-default
+  namespace: fixtures
+spec:
+  containers:
+    - name: no-context # expect: CS-K8S-002
+      image: registry.example.com/app:1.4.2
+    - name: explicit-true
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        allowPrivilegeEscalation: true # expect: CS-K8S-002

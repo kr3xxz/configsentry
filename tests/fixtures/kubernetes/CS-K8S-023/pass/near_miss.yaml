@@ -1,0 +1,21 @@
+# The default type is ClusterIP; a port that is merely named "nodeport"; an ExternalName.
+apiVersion: v1
+kind: Service
+metadata:
+  name: default-type
+  namespace: fixtures
+spec:
+  selector: {app: web}
+  ports:
+    - name: nodeport
+      port: 30080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-name
+  namespace: fixtures
+spec:
+  type: ExternalName
+  externalName: db.example.com

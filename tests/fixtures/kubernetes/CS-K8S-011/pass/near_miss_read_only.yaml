@@ -1,0 +1,25 @@
+# Regression (Phase 7, Kubernetes Goat sample: kube-bench mounts): a sensitive path that every
+# container mounts read-only cannot be used to change the node. It is CS-K8S-034 (HIGH), not this
+# rule (CRITICAL).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: node-audit
+  namespace: fixtures
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: audit
+          image: registry.example.com/audit:0.9.1
+          volumeMounts:
+            - {name: etc-systemd, mountPath: /etc/systemd, readOnly: true}
+            - {name: cni, mountPath: /etc/cni/net.d, readOnly: true}
+      volumes:
+        - name: etc-systemd
+          hostPath:
+            path: /etc/systemd
+        - name: cni
+          hostPath:
+            path: /etc/cni/net.d/

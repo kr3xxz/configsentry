@@ -1,0 +1,57 @@
+id: CS-K8S-017
+title: Image uses the latest tag or no tag
+severity: MEDIUM
+category: Supply Chain
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The image reference has no digest and its tag is "latest" or missing (which also means latest).
+  An image that is filled in later (${IMAGE}, $(IMAGE), {{ .Values.image }}) and an image whose
+  tag a kustomization of the scan sets (images: newTag or digest) are not reported.
+rationale: >-
+  The same manifest can start different code on different days. A compromised or simply broken
+  push to the registry reaches production on the next pod restart, and a rollback cannot tell
+  which version was running.
+remediation: >-
+  Reference a fixed version tag, or better a digest, and change it deliberately through review.
+fix_snippet: |
+  containers:
+    - name: app
+      image: registry.example.com/team/app:1.4.2
+references:
+  - "Kubernetes documentation: Images - image names and tags"
+  - "Kubernetes documentation: Configuration best practices - container images"
+for_each: "@containers"
+fail_when:
+  {path: image, regex: '^(?:[^@]*/)?[^/:@]+(?::latest)?$'}
+unless:
+  any:
+    - {path: image, regex: '[$][{(]|[{][{]'}
+    - {path: kustomize_tag, equals: true}
+message: "{label} in {resource} uses a floating image reference ({value})"
+---
+id: CS-K8S-018
+title: Image is not pinned by digest
+severity: INFO
+category: Supply Chain
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  The image reference does not end in a full sha256 digest.
+rationale: >-
+  A tag can be moved to different content at any time. Only a digest guarantees that the
+  image which was reviewed, scanned and signed is the one that runs.
+remediation: >-
+  Reference the image as name@sha256:... (keeping the tag for readability is fine) and let
+  an automated tool update the digest.
+fix_snippet: |
+  containers:
+    - name: app
+      image: registry.example.com/team/app:1.4.2@sha256:<64 hex digits>
+references:
+  - "Kubernetes documentation: Images - image names, tags and digests"
+  - "SLSA: Supply-chain Levels for Software Artifacts - immutable references"
+for_each: "@containers"
+fail_when:
+  {path: image, not_regex: '@sha256:[a-f0-9]{64}$'}
+message: "{label} in {resource} uses an image without a digest ({value})"

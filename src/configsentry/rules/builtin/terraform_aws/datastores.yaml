@@ -1,0 +1,211 @@
+id: CS-AWS-102
+title: DynamoDB point-in-time recovery is not enabled
+severity: MEDIUM
+category: Data Protection/Backup
+source: terraform
+resource_types: [aws_dynamodb_table]
+description: >-
+  The table has no point_in_time_recovery block, or the block does not set enabled to true.
+rationale: >-
+  Without point-in-time recovery a bad deployment, a faulty script or a malicious delete
+  cannot be rolled back to the second before it happened; only on-demand backups, if anyone
+  took them, remain.
+remediation: >-
+  Add a point_in_time_recovery block with enabled = true.
+fix_snippet: |
+  point_in_time_recovery {
+    enabled = true
+  }
+references:
+  - "Amazon DynamoDB Developer Guide: Point-in-time recovery for DynamoDB"
+  - "AWS Well-Architected Framework, Reliability Pillar: Back up data"
+fail_when:
+  any:
+    - {path: point_in_time_recovery, missing: true}
+    - {path: point_in_time_recovery.enabled, not_equals: true, if_missing: unsafe}
+message: "{resource} has no point-in-time recovery"
+---
+id: CS-AWS-103
+title: DynamoDB table is not encrypted with a KMS key
+severity: LOW
+category: Encryption
+source: terraform
+resource_types: [aws_dynamodb_table]
+description: >-
+  The table has no server_side_encryption block with enabled = true, so it uses the key that
+  AWS owns and manages on its own.
+rationale: >-
+  The data is encrypted, but access to it cannot be restricted or audited through a key
+  policy, and the key cannot be disabled in an emergency.
+remediation: >-
+  Add a server_side_encryption block with enabled = true (AWS managed key) and a kms_key_arn
+  for a customer managed key where key control is required.
+fix_snippet: |
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.dynamodb.arn
+  }
+references:
+  - "Amazon DynamoDB Developer Guide: DynamoDB encryption at rest"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data at rest"
+fail_when:
+  any:
+    - {path: server_side_encryption, missing: true}
+    - {path: server_side_encryption.enabled, not_equals: true, if_missing: unsafe}
+message: "{resource} uses the AWS-owned key instead of a KMS key"
+---
+id: CS-AWS-120
+title: OpenSearch domain is not encrypted at rest
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_opensearch_domain, aws_elasticsearch_domain]
+description: >-
+  The domain has no encrypt_at_rest block, or the block does not set enabled to true.
+rationale: >-
+  Indices, logs and automated snapshots are stored unencrypted. Search clusters tend to
+  collect copies of sensitive data from many systems, which makes them a valuable target.
+remediation: >-
+  Add an encrypt_at_rest block with enabled = true. It must be set when the domain is created
+  on older engine versions.
+fix_snippet: |
+  encrypt_at_rest {
+    enabled = true
+  }
+references:
+  - "Amazon OpenSearch Service Developer Guide: Encryption of data at rest"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data at rest"
+fail_when:
+  any:
+    - {path: encrypt_at_rest, missing: true}
+    - {path: encrypt_at_rest.enabled, not_equals: true, if_missing: unsafe}
+message: "{resource} does not encrypt its data at rest"
+---
+id: CS-AWS-122
+title: Redshift cluster is publicly accessible
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_redshift_cluster]
+description: >-
+  publicly_accessible is true. When the argument is absent the result is "needs review",
+  because its default differs between AWS provider versions.
+rationale: >-
+  A data warehouse with a public address is one security-group rule or one leaked password
+  away from exposing the organisation's aggregated data.
+remediation: >-
+  Set publicly_accessible to false explicitly and place the cluster in private subnets.
+fix_snippet: |
+  resource "aws_redshift_cluster" "example" {
+    # ...
+    publicly_accessible = false
+  }
+references:
+  - "Amazon Redshift Management Guide: Managing clusters in a VPC - publicly accessible option"
+  - "AWS Well-Architected Framework, Security Pillar: Protect networks"
+fail_when:
+  {path: publicly_accessible, equals: true, if_missing: unknown}
+message: "{resource} is publicly accessible"
+---
+id: CS-AWS-124
+title: EFS file system is not encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_efs_file_system]
+description: >-
+  encrypted is absent or false.
+rationale: >-
+  Shared file systems usually hold application data, uploads or home directories. Without
+  encryption at rest they are readable from the storage layer and from backups, and
+  encryption cannot be enabled after creation.
+remediation: >-
+  Set encrypted to true (and kms_key_id for a customer managed key) when creating the file
+  system.
+fix_snippet: |
+  resource "aws_efs_file_system" "example" {
+    creation_token = "example"
+    encrypted      = true
+  }
+references:
+  - "Amazon EFS User Guide: Encrypting data at rest"
+  - "CIS AWS Foundations Benchmark: Storage - Elastic File System (EFS)"
+fail_when:
+  {path: encrypted, not_equals: true, if_missing: unsafe}
+message: "{resource} is not encrypted at rest"
+---
+id: CS-AWS-126
+title: Neptune or DocumentDB cluster is not encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_neptune_cluster, aws_docdb_cluster]
+description: >-
+  storage_encrypted is absent or false. A cluster restored from a snapshot or from a point in time,
+  and a replica of another cluster, take the setting from there and are exempt.
+rationale: >-
+  The database files, automated backups and snapshots are stored unencrypted, and encryption
+  cannot be switched on for an existing cluster.
+remediation: >-
+  Set storage_encrypted to true when the cluster is created.
+fix_snippet: |
+  resource "aws_neptune_cluster" "example" {
+    # ...
+    storage_encrypted = true
+  }
+references:
+  - "Amazon Neptune User Guide: Encrypting Neptune resources at rest"
+  - "Amazon DocumentDB Developer Guide: Encrypting Amazon DocumentDB data at rest"
+fail_when:
+  {path: storage_encrypted, not_equals: true, if_missing: unsafe}
+unless:
+  any:
+    - {path: snapshot_identifier, exists: true}
+    - {path: restore_to_point_in_time, exists: true}
+    - {path: replication_source_identifier, exists: true}
+message: "{resource} does not encrypt its storage"
+---
+id: CS-AWS-121
+title: OpenSearch domain policy allows any principal
+severity: HIGH
+category: Identity & Access
+source: terraform
+resource_types: [aws_elasticsearch_domain_policy, aws_opensearch_domain_policy, aws_elasticsearch_domain, aws_opensearch_domain]
+description: >-
+  The access policy of an OpenSearch or Elasticsearch domain has an Allow statement for the
+  principal "*" and no condition that tells the callers apart, such as a range of source addresses
+  (at most a /8, or a /32 of IPv6). Policies written inline, in a separate policy resource or in an
+  aws_iam_policy_document are all followed.
+rationale: >-
+  Requests to the domain endpoint do not have to be signed, so everyone who can reach the endpoint
+  can read, change or delete the indexed data. If the domain is not inside a VPC, that is the
+  whole internet.
+remediation: >-
+  Name the roles that may use the domain as principals, or keep "*" only together with a condition
+  that limits the source (aws:SourceIp, or a VPC endpoint), and place the domain in a VPC.
+fix_snippet: |
+  resource "aws_opensearch_domain_policy" "search" {
+    domain_name = aws_opensearch_domain.search.domain_name
+
+    access_policies = jsonencode({
+      Version = "2012-10-17"
+      Statement = [{
+        Effect    = "Allow"
+        Principal = { AWS = aws_iam_role.search_writer.arn }
+        Action    = "es:ESHttp*"
+        Resource  = "${aws_opensearch_domain.search.arn}/*"
+      }]
+    })
+  }
+references:
+  - "Amazon OpenSearch Service Developer Guide: Identity and Access Management - resource-based policies"
+  - "AWS Well-Architected Framework, Security Pillar: Identity and access management"
+for_each: "@resolved_policy_statements(access_policies)"
+fail_when:
+  all:
+    - any:
+        - {path: principals, contains: "*", if_computed: safe}
+        - {path: not_principals, exists: true}
+    - {path: effect, equals: Allow}
+    - {path: narrowed, equals: false}
+message: "{resource} lets any principal use the domain ({label})"

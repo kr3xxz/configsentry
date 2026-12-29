@@ -1,0 +1,14 @@
+# Low-risk capabilities are added, and the dangerous ones appear only in the drop list.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: harmless-capabilities
+  namespace: fixtures
+spec:
+  containers:
+    - name: web
+      image: registry.example.com/web:3.2.0
+      securityContext:
+        capabilities:
+          drop: ["SYS_ADMIN", "NET_RAW", "ALL"]
+          add: ["NET_BIND_SERVICE", "CHOWN", "SETUID"]

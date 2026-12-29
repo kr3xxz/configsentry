@@ -1,0 +1,20 @@
+# A volume that is merely called hostpath, a persistent volume claim, and a host mount
+# of a sensitive path (which CS-K8S-011 reports instead of this rule).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: looks-like-host-path
+  namespace: fixtures
+spec:
+  volumes:
+    - name: hostpath
+      emptyDir: {}
+    - name: claim
+      persistentVolumeClaim:
+        claimName: app-data
+    - name: docker-socket
+      hostPath:
+        path: /var/run/docker.sock
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

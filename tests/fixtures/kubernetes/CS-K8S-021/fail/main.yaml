@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: token-mounted
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: token-mounted}
+  template:
+    metadata:
+      labels: {app: token-mounted}
+    spec: # expect: CS-K8S-021
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2

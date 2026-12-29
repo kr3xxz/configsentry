@@ -1,0 +1,13 @@
+# A startup probe delays the other probes but does not tell Services when the pod is ready.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: startup-probe-only
+  namespace: fixtures
+spec:
+  containers:
+    - name: app # expect: CS-K8S-031
+      image: registry.example.com/app:1.4.2
+      startupProbe:
+        httpGet: {path: /healthz, port: 8080}
+        failureThreshold: 30

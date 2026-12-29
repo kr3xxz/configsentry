@@ -1,0 +1,85 @@
+id: CS-AWS-070
+title: EKS API endpoint is open to the internet
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_eks_cluster]
+description: >-
+  The cluster's public API endpoint is not disabled (it is on by default) and
+  public_access_cidrs is absent or collectively covers 0.0.0.0/0.
+rationale: >-
+  The Kubernetes API server is reachable from anywhere. Authentication is then the only
+  protection: a leaked kubeconfig or token, or an API server vulnerability, can be used from
+  any network.
+remediation: >-
+  Disable endpoint_public_access and use the private endpoint, or restrict
+  public_access_cidrs to the networks administrators and CI systems connect from.
+fix_snippet: |
+  vpc_config {
+    subnet_ids              = var.private_subnet_ids
+    endpoint_private_access = true
+    endpoint_public_access  = false
+  }
+references:
+  - "Amazon EKS User Guide: Control network access to the cluster API server endpoint"
+  - "CIS Amazon EKS Benchmark: Networking - restrict access to the control plane endpoint"
+fail_when:
+  all:
+    - any:
+        - {path: vpc_config.public_access_cidrs, missing: true}
+        - {path: vpc_config.public_access_cidrs, cidr_contains_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+        - {path: vpc_config.public_access_cidrs, cidr_covers_any: ["0.0.0.0/0", "::/0"], if_computed: safe}
+    - not: {path: vpc_config.endpoint_public_access, equals: false}
+message: "{resource} exposes its Kubernetes API endpoint to the whole internet"
+---
+id: CS-AWS-071
+title: EKS secrets are not envelope-encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_eks_cluster]
+description: >-
+  The cluster has no encryption_config block that covers the "secrets" resource.
+rationale: >-
+  Kubernetes Secrets are then protected only by the encryption of the etcd volume. With
+  envelope encryption each Secret is encrypted with a KMS key, so access can be revoked and
+  is recorded, and a copy of the etcd data alone is not enough to read them.
+remediation: >-
+  Add an encryption_config block for secrets with a customer managed KMS key.
+fix_snippet: |
+  encryption_config {
+    resources = ["secrets"]
+
+    provider {
+      key_arn = aws_kms_key.eks_secrets.arn
+    }
+  }
+references:
+  - "Amazon EKS User Guide: Encrypt Kubernetes secrets with AWS KMS on existing clusters"
+  - "CIS Amazon EKS Benchmark: Secrets management"
+fail_when:
+  not: {path: encryption_config.resources, contains: secrets}
+message: "{resource} does not envelope-encrypt Kubernetes secrets"
+---
+id: CS-AWS-072
+title: EKS audit logging is not enabled
+severity: MEDIUM
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_eks_cluster]
+description: >-
+  enabled_cluster_log_types is absent or does not include "audit".
+rationale: >-
+  The Kubernetes audit log is the only record of who did what through the API server. Without
+  it, a misused credential or a malicious workload cannot be traced afterwards.
+remediation: >-
+  Enable at least the audit and authenticator log types and keep the log group for as long
+  as your investigations need.
+fix_snippet: |
+  enabled_cluster_log_types = ["api", "audit", "authenticator"]
+references:
+  - "Amazon EKS User Guide: Send control plane logs to CloudWatch Logs"
+  - "CIS Amazon EKS Benchmark: Control plane logging - enable audit logs"
+fail_when:
+  not: {path: enabled_cluster_log_types, contains: audit}
+message: "{resource} does not send the Kubernetes audit log to CloudWatch Logs"

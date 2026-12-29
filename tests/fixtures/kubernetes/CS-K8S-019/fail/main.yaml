@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: foreign-images
+  namespace: fixtures
+spec:
+  containers:
+    - name: unknown-registry
+      image: images.example.net/tools/app:1.0.0 # expect: CS-K8S-019
+    - name: docker-hub
+      image: nginx:1.25.3 # expect: CS-K8S-019

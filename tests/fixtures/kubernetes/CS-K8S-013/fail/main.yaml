@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writable-root
+  namespace: fixtures
+spec:
+  containers:
+    - name: app # expect: CS-K8S-013
+      image: registry.example.com/app:1.4.2
+    - name: explicit
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        readOnlyRootFilesystem: false # expect: CS-K8S-013

@@ -1,0 +1,16 @@
+# Regression (Phase 7, Kubernetes Goat sample): a privileged container is reported by CS-K8S-001.
+# Kubernetes rejects allowPrivilegeEscalation: false together with privileged: true, and a
+# privileged container keeps every capability and runs without seccomp whatever the manifest says.
+# Repeating that as three more findings gives advice that cannot be followed until the container
+# stops being privileged.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-agent
+  namespace: fixtures
+spec:
+  containers:
+    - name: agent
+      image: registry.example.com/agent:1.2.3
+      securityContext:
+        privileged: true

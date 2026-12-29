@@ -1,0 +1,18 @@
+# Demo input for the README: a deliberately insecure workload.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+spec:
+  selector:
+    matchLabels: {app: web}
+  template:
+    metadata:
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: registry.example.com/web:3.2.0
+          securityContext:
+            privileged: true

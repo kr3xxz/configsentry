@@ -1,0 +1,12 @@
+# A nested path under the trusted project with a digest, and the host in upper case.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: trusted-variants
+  namespace: fixtures
+spec:
+  containers:
+    - name: nested
+      image: gcr.io/trusted-project/base/app@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    - name: upper-case-host
+      image: REGISTRY.EXAMPLE.COM/team/app:1.4.2

@@ -1,0 +1,22 @@
+# Truthy values that are not the literal `true`, inside a CronJob three levels deep.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: privileged-cron
+  namespace: fixtures
+spec:
+  schedule: "0 3 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: job
+              image: registry.example.com/job:3.1.0
+              securityContext:
+                privileged: "true" # expect: CS-K8S-001
+            - name: helper
+              image: registry.example.com/helper:1.0.0
+              securityContext:
+                privileged: yes # expect: CS-K8S-001

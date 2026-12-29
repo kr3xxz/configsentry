@@ -1,0 +1,11 @@
+# Found as a miss in Kubernetes Goat (scenarios/hunger-check): a Secret with its value in the file.
+# One finding per Secret, on the first literal value. The values are fakes made for this fixture.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vault-api-key
+  namespace: fixtures
+type: Opaque
+data:
+  vault-api-key: Zml4dHVyZS12YXVsdC1rZXktODUwNTc4NDZhODA0NmEyNQ== # expect: CS-K8S-035
+  webhook-api-key: Zml4dHVyZS13ZWJob29rLWtleS1kZmNmNjMwNTM5NTUzZWNm

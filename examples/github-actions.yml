@@ -1,0 +1,79 @@
+# Example GitHub Actions workflow: scan a folder of the repository with ConfigSentry and show the
+# findings in GitHub code scanning. Copy it to .github/workflows/configsentry.yml in the repository
+# that holds both ConfigSentry and the infrastructure code (it installs ConfigSentry from the
+# checkout).
+#
+# It needs no secret. The upload to code scanning uses the token GitHub gives every workflow run,
+# with the one extra permission "security-events: write" for this job only.
+#
+# Things to know:
+# - SCAN_PATH below is the folder that is scanned. The default is the demo stack, which is insecure
+#   on purpose, so the job fails until you point it at your own Terraform and Kubernetes files.
+#   Do not use "." in a repository that contains ConfigSentry itself: its test fixtures are
+#   insecure on purpose too.
+# - The job runs on a Windows runner because ConfigSentry has been tested on Windows only. A Linux
+#   runner starts faster; run the test suite on Linux once before you switch (NOT VERIFIED).
+# - For a pull request from a fork GitHub makes that token read-only, so the upload step cannot
+#   write. The scan itself still runs and still fails the job on findings.
+# - A pull request can change .configsentry.yaml and so weaken its own scan. If people outside the
+#   team can open pull requests, add --no-config to the scan step, or keep the settings in a file
+#   outside the scanned tree and pass it with --config.
+# - This file has been checked for syntax and structure only. It has not been run on GitHub.
+name: ConfigSentry
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SCAN_PATH: examples/demo
+
+jobs:
+  scan:
+    name: Scan infrastructure code
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ConfigSentry from this repository
+        run: python -m pip install .
+
+      # Exit code 0: nothing at or above the threshold. 1: findings. 2 or 3: the scan itself failed.
+      # SCAN_PATH is a constant from this file, so it is safe to place it in the command line.
+      - name: Scan
+        id: scan
+        run: configsentry scan "${{ env.SCAN_PATH }}" --format sarif --output configsentry.sarif --fail-on high
+
+      - name: Upload the findings to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: configsentry.sarif
+          category: configsentry
+
+      - name: Keep the HTML report
+        if: always()
+        run: configsentry scan "${{ env.SCAN_PATH }}" --format html --output configsentry-report.html --fail-on none
+
+      - name: Attach the HTML report to the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: configsentry-report
+          path: configsentry-report.html

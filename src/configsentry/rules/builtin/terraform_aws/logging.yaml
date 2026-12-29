@@ -1,0 +1,104 @@
+id: CS-AWS-050
+title: CloudTrail trail is not multi-region
+severity: MEDIUM
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_cloudtrail]
+description: >-
+  is_multi_region_trail is absent or false, so the trail records only the region it is
+  created in.
+rationale: >-
+  An attacker who obtains credentials can work in a region nobody watches: start instances,
+  create keys or copy data there without leaving a record in the trail.
+remediation: >-
+  Set is_multi_region_trail to true so that API activity in every region, including regions
+  enabled later, is recorded.
+fix_snippet: |
+  resource "aws_cloudtrail" "example" {
+    # ...
+    is_multi_region_trail = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging - CloudTrail is enabled in all regions"
+  - "AWS CloudTrail User Guide: Creating a trail that applies to all regions"
+fail_when:
+  {path: is_multi_region_trail, not_equals: true, if_missing: unsafe}
+message: "{resource} records only one region"
+---
+id: CS-AWS-051
+title: CloudTrail log file validation is off
+severity: MEDIUM
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_cloudtrail]
+description: >-
+  enable_log_file_validation is absent or false.
+rationale: >-
+  Without the signed digest files, nobody can prove that the log files in the bucket were not
+  edited or deleted. After an incident the trail is the main evidence, and an attacker with
+  bucket access can alter it unnoticed.
+remediation: >-
+  Set enable_log_file_validation to true.
+fix_snippet: |
+  resource "aws_cloudtrail" "example" {
+    # ...
+    enable_log_file_validation = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging - CloudTrail log file validation is enabled"
+  - "AWS CloudTrail User Guide: Validating CloudTrail log file integrity"
+fail_when:
+  {path: enable_log_file_validation, not_equals: true, if_missing: unsafe}
+message: "{resource} does not validate its log files"
+---
+id: CS-AWS-052
+title: CloudTrail logging is switched off
+severity: HIGH
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_cloudtrail]
+description: >-
+  The trail sets enable_logging to false, so it exists but records nothing.
+rationale: >-
+  The account has no record of API activity while the trail is paused. Stopping the trail is
+  also a typical first step of an intruder, so a paused trail in code hides that signal.
+remediation: >-
+  Remove the argument or set enable_logging to true.
+fix_snippet: |
+  resource "aws_cloudtrail" "example" {
+    # ...
+    enable_logging = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging"
+  - "AWS CloudTrail User Guide: Turning off logging for a trail"
+fail_when:
+  {path: enable_logging, equals: false}
+message: "{resource} is defined but does not record (enable_logging = false)"
+---
+id: CS-AWS-053
+title: CloudTrail logs are not encrypted with a KMS key
+severity: LOW
+category: Encryption
+source: terraform
+resource_types: [aws_cloudtrail]
+description: >-
+  The trail has no kms_key_id, so its log files use only the bucket's default encryption.
+rationale: >-
+  With a KMS key, reading the logs needs permission on the key as well as on the bucket, and
+  every decryption is recorded. That separation protects the audit trail from anyone who only
+  gains access to the bucket.
+remediation: >-
+  Create a KMS key whose policy lets CloudTrail encrypt and the security team decrypt, and set
+  kms_key_id on the trail.
+fix_snippet: |
+  resource "aws_cloudtrail" "example" {
+    # ...
+    kms_key_id = aws_kms_key.cloudtrail.arn
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging - CloudTrail logs are encrypted at rest using KMS"
+  - "AWS CloudTrail User Guide: Encrypting CloudTrail log files with AWS KMS keys"
+fail_when:
+  {path: kms_key_id, missing: true}
+message: "{resource} does not encrypt its logs with a KMS key"

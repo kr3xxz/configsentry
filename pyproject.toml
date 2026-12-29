@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "configsentry"
+version = "0.1.0"
+description = "Offline Infrastructure-as-Code misconfiguration scanner for Terraform (AWS) and Kubernetes manifests."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "python-hcl2>=8.2,<9",
+    "ruamel.yaml>=0.19,<0.20",
+    "pydantic>=2.7,<3",
+    "typer>=0.12",
+    "rich>=13",
+    "jinja2>=3.1",
+    "jsonschema>=4.20",
+    "networkx>=3.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.10", "pip-audit>=2.7"]
+
+[project.scripts]
+configsentry = "configsentry.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+configsentry = [
+    "py.typed",
+    "rules/builtin/**/*.yaml",
+    "output/templates/*.j2",
+    "output/templates/*.css",
+    "output/templates/*.js",
+    "output/schemas/*.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "corpus: needs the Phase 7 corpora in corpora/ (skipped when they are absent)",
+    "slow: takes more than a few seconds",
+]
+
+[tool.coverage.run]
+source = ["configsentry"]
+branch = false
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["corpora", "scratch", "reports", "tests/fixtures", ".venv", ".venv-checkov", ".pytest-tmp"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "C4", "SIM", "S", "RUF"]
+ignore = [
+    "S101",    # assert is the pytest idiom
+    "SIM108",  # ternaries are not always clearer
+    "RUF012",  # pydantic models use mutable defaults safely
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S603", "S607", "S108", "S105", "S106"]
+"scripts/**" = ["S603", "S607", "S311"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["networkx.*", "jsonschema.*", "ruamel.*", "hcl2.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

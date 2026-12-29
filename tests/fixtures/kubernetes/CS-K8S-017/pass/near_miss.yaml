@@ -1,0 +1,19 @@
+# A registry port is not a tag, a digest pins the image even without a tag, a repository
+# may be called "latest", and "latest-alpine" is a different tag.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: looks-floating-but-is-not
+  namespace: fixtures
+spec:
+  containers:
+    - name: port-and-tag
+      image: registry.example.com:5000/team/app:2.3.1
+    - name: digest-only
+      image: nginx@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    - name: latest-with-digest
+      image: nginx:latest@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    - name: repo-named-latest
+      image: registry.example.com/team/latest:4.0.0
+    - name: variant-tag
+      image: nginx:latest-alpine

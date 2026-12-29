@@ -1,0 +1,187 @@
+id: CS-AWS-001
+title: S3 bucket ACL grants public access
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_s3_bucket, aws_s3_bucket_acl]
+description: >-
+  The bucket uses a canned ACL, or an explicit grant, that gives access to everyone on the
+  internet or to every AWS account holder.
+rationale: >-
+  A public ACL lets anyone list or download the objects, and with public-read-write also replace
+  or delete them. Public ACLs are the most common cause of accidental S3 data exposure.
+remediation: >-
+  Set the ACL to private and grant access through a bucket policy that names the principals.
+  Add an aws_s3_bucket_public_access_block so a later ACL change cannot expose the bucket again.
+fix_snippet: |
+  resource "aws_s3_bucket_acl" "example" {
+    bucket = aws_s3_bucket.example.id
+    acl    = "private"
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Simple Storage Service (S3)"
+  - "Amazon S3 User Guide: Access control list (ACL) overview - canned ACL"
+fail_when:
+  any:
+    - {path: acl, in: [public-read, public-read-write, authenticated-read]}
+    - path: access_control_policy.grant.grantee.uri
+      regex: "/groups/global/(AllUsers|AuthenticatedUsers)$"
+    - path: grant.uri
+      regex: "/groups/global/(AllUsers|AuthenticatedUsers)$"
+message: "{resource} grants public access through its ACL ({value})"
+---
+id: CS-AWS-004
+title: S3 bucket has no explicit encryption configuration
+severity: LOW
+category: Encryption
+source: terraform
+resource_types: [aws_s3_bucket]
+description: >-
+  The bucket has neither an inline server_side_encryption_configuration block nor an
+  aws_s3_bucket_server_side_encryption_configuration resource that points at it.
+rationale: >-
+  New buckets are encrypted with S3-managed keys by default, so this is not plaintext storage.
+  Without an explicit configuration the bucket cannot use a KMS key, the intent is not visible
+  in code review, and buckets created before the default changed stay as they were.
+remediation: >-
+  Add an aws_s3_bucket_server_side_encryption_configuration resource for the bucket. Use
+  aws:kms with a customer managed key when access to the data must be auditable and revocable.
+fix_snippet: |
+  resource "aws_s3_bucket_server_side_encryption_configuration" "example" {
+    bucket = aws_s3_bucket.example.id
+
+    rule {
+      apply_server_side_encryption_by_default {
+        sse_algorithm = "aws:kms"
+      }
+    }
+  }
+references:
+  - "Amazon S3 User Guide: Setting default server-side encryption behavior for Amazon S3 buckets"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data at rest"
+fail_when:
+  all:
+    - {path: server_side_encryption_configuration, missing: true}
+    - not:
+        related:
+          type: aws_s3_bucket_server_side_encryption_configuration
+          via: bucket
+message: "{resource} has no server-side encryption configuration"
+---
+id: CS-AWS-002
+title: S3 bucket policy allows any principal
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_s3_bucket_policy, aws_s3_bucket]
+description: >-
+  A bucket policy statement with effect Allow names every principal ("*", AWS "*", or everybody but
+  the ones in NotPrincipal) and has no condition that narrows who may use it. A condition narrows it
+  when it names an organisation, an account, a principal, a source, an endpoint or a range of
+  addresses (at most a /8, or a /32 of IPv6). One about the connection or about the object, such as
+  aws:SecureTransport or s3:prefix, does not.
+rationale: >-
+  The statement applies to anonymous requests from the internet. Depending on the actions it
+  lists, anyone can read, overwrite or delete the objects in the bucket.
+remediation: >-
+  Name the accounts, roles or services that need access. If the bucket must be shared widely,
+  add a condition such as aws:PrincipalOrgID or aws:SourceVpce, and serve public content through
+  CloudFront with origin access control instead of a public bucket.
+fix_snippet: |
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { AWS = "arn:aws:iam::123456789012:role/report-reader" }
+      Action    = "s3:GetObject"
+      Resource  = "${aws_s3_bucket.example.arn}/*"
+    }]
+  })
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Simple Storage Service (S3)"
+  - "Amazon S3 User Guide: Bucket policy examples - granting permissions to specific principals"
+for_each: "@resolved_policy_statements"
+fail_when:
+  all:
+    - any:
+        - {path: principals, contains: "*", if_computed: safe}
+        - {path: not_principals, exists: true}
+    - {path: effect, equals: Allow}
+    - {path: narrowed, equals: false}
+message: "{resource} lets any principal use the bucket ({label})"
+---
+id: CS-AWS-005
+title: S3 bucket versioning is not enabled
+severity: LOW
+category: Data Protection/Backup
+source: terraform
+resource_types: [aws_s3_bucket]
+description: >-
+  The bucket has no inline versioning block with enabled = true and no aws_s3_bucket_versioning
+  resource with status Enabled. A bucket with an object lock always has versions.
+rationale: >-
+  Without versioning, an overwritten or deleted object is gone. Versioning is what makes
+  recovery from mistakes, faulty deployments and ransomware-style overwrites possible.
+remediation: >-
+  Add an aws_s3_bucket_versioning resource with status Enabled, and a lifecycle rule that
+  expires old versions if storage cost matters.
+fix_snippet: |
+  resource "aws_s3_bucket_versioning" "example" {
+    bucket = aws_s3_bucket.example.id
+
+    versioning_configuration {
+      status = "Enabled"
+    }
+  }
+references:
+  - "Amazon S3 User Guide: Using versioning in S3 buckets"
+  - "AWS Well-Architected Framework, Reliability Pillar: Back up data"
+fail_when:
+  all:
+    - not: {path: versioning.enabled, equals: true}
+    - not:
+        related:
+          type: aws_s3_bucket_versioning
+          via: bucket
+          where: {path: versioning_configuration.status, equals: Enabled}
+unless:
+  any:
+    - {path: object_lock_enabled, equals: true}
+    - {path: object_lock_configuration.object_lock_enabled, equals: Enabled}
+    - related: {type: aws_s3_bucket_object_lock_configuration, via: bucket}
+message: "{resource} does not have versioning enabled"
+---
+id: CS-AWS-006
+title: S3 bucket access logging is not configured
+severity: LOW
+category: Logging & Monitoring
+source: terraform
+resource_types: [aws_s3_bucket]
+description: >-
+  The bucket has no inline logging block and no aws_s3_bucket_logging resource. Buckets that
+  are themselves the target of access logs are not expected to have one.
+rationale: >-
+  Server access logs record who requested which object. Without them an investigation cannot
+  establish what was read or changed after a credential leak or a policy mistake.
+remediation: >-
+  Add an aws_s3_bucket_logging resource that writes to a dedicated log bucket, or enable
+  CloudTrail data events for the bucket if that is the organisation's standard.
+fix_snippet: |
+  resource "aws_s3_bucket_logging" "example" {
+    bucket        = aws_s3_bucket.example.id
+    target_bucket = aws_s3_bucket.logs.id
+    target_prefix = "s3-access/example/"
+  }
+references:
+  - "Amazon S3 User Guide: Logging requests with server access logging"
+  - "CIS AWS Foundations Benchmark: Logging"
+fail_when:
+  all:
+    - {path: logging, missing: true}
+    - not: {related: {type: aws_s3_bucket_logging, via: bucket}}
+unless:
+  any:
+    - related: {type: [aws_s3_bucket_logging, aws_s3_bucket], via: target_bucket}
+    - {path: acl, equals: log-delivery-write}
+    - related: {type: aws_s3_bucket_acl, via: bucket, where: {path: acl, equals: log-delivery-write}}
+message: "{resource} has no access logging"

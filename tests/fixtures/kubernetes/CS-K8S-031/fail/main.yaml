@@ -1,0 +1,18 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: no-readiness
+  namespace: fixtures
+spec:
+  serviceName: no-readiness
+  selector:
+    matchLabels: {app: no-readiness}
+  template:
+    metadata:
+      labels: {app: no-readiness}
+    spec:
+      containers:
+        - name: app # expect: CS-K8S-031
+          image: registry.example.com/app:1.4.2
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}

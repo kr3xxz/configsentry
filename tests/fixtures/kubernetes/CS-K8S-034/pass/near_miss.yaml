@@ -1,0 +1,29 @@
+# Not "read-only": one container mounts /etc writable, a runtime socket stays critical even when
+# mounted read-only, and a volume that no container mounts has no read-only mount at all.
+# All three are CS-K8S-011.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: not-read-only
+  namespace: fixtures
+spec:
+  containers:
+    - name: reader
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - {name: etc, mountPath: /host/etc, readOnly: true}
+        - {name: docker, mountPath: /var/run/docker.sock, readOnly: true}
+    - name: writer
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - {name: etc, mountPath: /host/etc}
+  volumes:
+    - name: etc
+      hostPath:
+        path: /etc
+    - name: docker
+      hostPath:
+        path: /var/run/docker.sock
+    - name: unused
+      hostPath:
+        path: /root

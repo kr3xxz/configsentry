@@ -1,0 +1,27 @@
+# Block-style lists with the wildcard in the middle.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: wildcard-in-block-list
+  namespace: fixtures
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - "*" # expect: CS-K8S-025
+      - configmaps
+    verbs:
+      - get
+---
+# Copying the bootstrap label onto an ordinary role does not make it a built-in role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: team-superuser
+  labels:
+    kubernetes.io/bootstrapping: rbac-defaults
+rules:
+  - apiGroups: ["*"]
+    resources: ["*"]
+    verbs: ["*"] # expect: CS-K8S-025

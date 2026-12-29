@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:configsentry:report:1.0",
+  "title": "ConfigSentry scan report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tool", "scan", "gate", "summary", "findings", "resources", "rules", "notices"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "configsentry"},
+        "version": {"type": "string", "minLength": 1}
+      }
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root", "started_at", "duration_s", "files", "terraform_files", "kubernetes_files", "resources", "rules",
+        "baseline"
+      ],
+      "properties": {
+        "root": {"type": "string"},
+        "started_at": {"type": "string", "minLength": 1},
+        "duration_s": {"type": "number", "minimum": 0},
+        "files": {"$ref": "#/$defs/count"},
+        "terraform_files": {"$ref": "#/$defs/count"},
+        "kubernetes_files": {"$ref": "#/$defs/count"},
+        "resources": {"$ref": "#/$defs/count"},
+        "rules": {"$ref": "#/$defs/count"},
+        "baseline": {"type": "boolean"},
+        "plan": {"type": "string", "description": "The Terraform plan read with the files; present only when one was."}
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fail_on", "unknown_fails", "failed", "failing_findings"],
+      "properties": {
+        "fail_on": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO", "none"]},
+        "unknown_fails": {"type": "boolean"},
+        "failed": {"type": "boolean"},
+        "failing_findings": {"$ref": "#/$defs/count"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "open", "by_severity", "by_category", "needs_review", "suppressed", "baselined", "total", "highest_risk",
+        "internet_exposed"
+      ],
+      "properties": {
+        "open": {"$ref": "#/$defs/count"},
+        "by_severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"],
+          "properties": {
+            "CRITICAL": {"$ref": "#/$defs/count"},
+            "HIGH": {"$ref": "#/$defs/count"},
+            "MEDIUM": {"$ref": "#/$defs/count"},
+            "LOW": {"$ref": "#/$defs/count"},
+            "INFO": {"$ref": "#/$defs/count"}
+          }
+        },
+        "by_category": {"type": "object", "additionalProperties": {"$ref": "#/$defs/count"}},
+        "needs_review": {"$ref": "#/$defs/count"},
+        "suppressed": {"$ref": "#/$defs/count"},
+        "baselined": {"$ref": "#/$defs/count"},
+        "total": {"$ref": "#/$defs/count"},
+        "highest_risk": {"$ref": "#/$defs/score"},
+        "internet_exposed": {"$ref": "#/$defs/count"}
+      }
+    },
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "resources": {"type": "array", "items": {"$ref": "#/$defs/resource"}},
+    "rules": {"type": "array", "items": {"$ref": "#/$defs/rule"}},
+    "notices": {"type": "array", "items": {"$ref": "#/$defs/notice"}}
+  },
+  "$defs": {
+    "count": {"type": "integer", "minimum": 0},
+    "line": {"type": "integer", "minimum": 1},
+    "score": {"type": "number", "minimum": 0, "maximum": 100},
+    "severity": {"enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+    "rule_id": {"type": "string", "pattern": "^CS-[A-Z0-9]+-[0-9]{3}$"},
+    "strings": {"type": "array", "items": {"type": "string"}},
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id", "title", "severity", "category", "status", "state", "fails_gate", "resource", "resource_id",
+        "resource_type", "source", "file", "line", "end_line", "path", "message", "evidence", "why", "remediation",
+        "fix_snippet", "references", "fingerprint", "suppression_reason", "suppressed_by", "notes", "parts"
+      ],
+      "properties": {
+        "rule_id": {"$ref": "#/$defs/rule_id"},
+        "title": {"type": "string", "minLength": 1},
+        "severity": {"$ref": "#/$defs/severity"},
+        "category": {"type": "string", "minLength": 1},
+        "status": {"enum": ["fail", "unknown"]},
+        "state": {"enum": ["open", "needs_review", "suppressed", "baselined"]},
+        "fails_gate": {"type": "boolean"},
+        "resource": {"type": "string"},
+        "resource_id": {"type": "string"},
+        "resource_type": {"type": "string"},
+        "source": {"enum": ["terraform", "kubernetes"]},
+        "file": {"type": "string"},
+        "line": {"$ref": "#/$defs/line"},
+        "end_line": {"$ref": "#/$defs/line"},
+        "path": {"type": "string"},
+        "message": {"type": "string", "minLength": 1},
+        "evidence": {"type": "string"},
+        "why": {"type": "string"},
+        "remediation": {"type": "string"},
+        "fix_snippet": {"type": "string"},
+        "references": {"$ref": "#/$defs/strings"},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "suppression_reason": {"type": ["string", "null"]},
+        "suppressed_by": {"enum": ["", "comment", "annotation", "config"]},
+        "notes": {"$ref": "#/$defs/strings"},
+        "parts": {"$ref": "#/$defs/strings"},
+        "excerpt": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["line", "text", "hit"],
+            "properties": {
+              "line": {"$ref": "#/$defs/line"},
+              "text": {"type": "string"},
+              "hit": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource", "resource_id", "resource_type", "file", "line", "score", "exposure", "exposure_path", "sensitive",
+        "sensitivity_reason", "factors", "findings"
+      ],
+      "properties": {
+        "resource": {"type": "string"},
+        "resource_id": {"type": "string"},
+        "resource_type": {"type": "string"},
+        "file": {"type": "string"},
+        "line": {"$ref": "#/$defs/line"},
+        "score": {"$ref": "#/$defs/score"},
+        "exposure": {"enum": ["internet", "internal", "unknown"]},
+        "exposure_path": {"type": "string"},
+        "sensitive": {"type": "boolean"},
+        "sensitivity_reason": {"type": "string"},
+        "factors": {"$ref": "#/$defs/strings"},
+        "findings": {"$ref": "#/$defs/count"}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "title", "severity", "category", "source", "description", "why", "remediation", "fix_snippet",
+        "references", "findings"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/rule_id"},
+        "title": {"type": "string", "minLength": 1},
+        "severity": {"$ref": "#/$defs/severity"},
+        "category": {"type": "string", "minLength": 1},
+        "source": {"enum": ["terraform", "kubernetes", "any"]},
+        "description": {"type": "string"},
+        "why": {"type": "string"},
+        "remediation": {"type": "string"},
+        "fix_snippet": {"type": "string"},
+        "references": {"$ref": "#/$defs/strings"},
+        "findings": {"$ref": "#/$defs/count"}
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "file", "line", "message"],
+      "properties": {
+        "kind": {"enum": ["parse_error", "not_scanned", "skipped", "warning"]},
+        "file": {"type": "string"},
+        "line": {"type": ["integer", "null"], "minimum": 1},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

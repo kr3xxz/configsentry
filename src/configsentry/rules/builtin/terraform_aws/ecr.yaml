@@ -1,0 +1,56 @@
+id: CS-AWS-110
+title: ECR repository allows mutable image tags
+severity: LOW
+category: Supply Chain
+source: terraform
+resource_types: [aws_ecr_repository]
+description: >-
+  image_tag_mutability is absent (the default is MUTABLE) or does not start with IMMUTABLE.
+rationale: >-
+  Anyone with push rights can replace the image behind a tag that is already deployed. The
+  next pull then runs different code under the same name, which defeats review and rollback.
+remediation: >-
+  Set image_tag_mutability to IMMUTABLE and push each build under a new tag.
+fix_snippet: |
+  resource "aws_ecr_repository" "example" {
+    name                 = "example"
+    image_tag_mutability = "IMMUTABLE"
+  }
+references:
+  - "Amazon ECR User Guide: Preventing image tags from being overwritten"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting compute"
+fail_when:
+  {path: image_tag_mutability, not_regex: "^IMMUTABLE", if_missing: unsafe}
+message: "{resource} lets image tags be overwritten"
+---
+id: CS-AWS-111
+title: ECR image scanning on push is off
+severity: LOW
+category: Supply Chain
+source: terraform
+resource_types: [aws_ecr_repository]
+description: >-
+  The repository has no image_scanning_configuration with scan_on_push = true, and the root has no
+  aws_ecr_registry_scanning_configuration that scans on push or continuously.
+rationale: >-
+  Images with known vulnerable packages reach the registry and the clusters without anyone
+  being told. Scanning on push is the cheapest point to find them.
+remediation: >-
+  Enable scan_on_push for the repository, or configure enhanced scanning for the registry.
+fix_snippet: |
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+references:
+  - "Amazon ECR User Guide: Scan images for software vulnerabilities"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting compute"
+fail_when:
+  any:
+    - {path: image_scanning_configuration, missing: true}
+    - {path: image_scanning_configuration.scan_on_push, not_equals: true, if_missing: unsafe}
+unless:
+  any_resource:
+    type: aws_ecr_registry_scanning_configuration
+    same: [provider, region]
+    where: {path: rule.scan_frequency, in: [SCAN_ON_PUSH, CONTINUOUS_SCAN]}
+message: "{resource} does not scan images when they are pushed"

@@ -1,0 +1,21 @@
+# The colon belongs to the registry port, so these images still have no tag (or `latest`).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry-with-port
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: registry-with-port}
+  template:
+    metadata:
+      labels: {app: registry-with-port}
+    spec:
+      initContainers:
+        - name: init
+          image: registry.example.com:5000/team/init # expect: CS-K8S-017
+      containers:
+        - name: app
+          image: registry.example.com:5000/team/app:latest # expect: CS-K8S-017
+        - name: hub
+          image: docker.io/library/busybox # expect: CS-K8S-017

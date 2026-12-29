@@ -1,0 +1,30 @@
+# A ServiceAccount with the same name switches the token off, but in another namespace;
+# and a pod that asks for the token explicitly.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker
+  namespace: other-team
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: wrong-namespace-account
+  namespace: fixtures
+spec: # expect: CS-K8S-021
+  serviceAccountName: worker
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-mount
+  namespace: fixtures
+spec:
+  automountServiceAccountToken: true # expect: CS-K8S-021
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2

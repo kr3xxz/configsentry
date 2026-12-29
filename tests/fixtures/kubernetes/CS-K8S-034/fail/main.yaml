@@ -1,0 +1,27 @@
+# An audit job in the style of kube-bench: it reads the node's configuration, every mount read-only.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: node-audit
+  namespace: fixtures
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: audit
+          image: registry.example.com/audit:0.9.1
+          volumeMounts:
+            - name: etc-systemd
+              mountPath: /etc/systemd
+              readOnly: true
+            - name: kubelet
+              mountPath: /var/lib/kubelet
+              readOnly: true
+      volumes:
+        - name: etc-systemd
+          hostPath:
+            path: /etc/systemd # expect: CS-K8S-034
+        - name: kubelet
+          hostPath:
+            path: /var/lib/kubelet # expect: CS-K8S-034

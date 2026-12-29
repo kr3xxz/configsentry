@@ -1,0 +1,28 @@
+# No literal values: an empty Secret, a sealed one, and one that an operator fills in.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: filled-by-operator
+  namespace: fixtures
+type: Opaque
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: database
+  namespace: fixtures
+spec:
+  encryptedData:
+    password: AgBy3i4OJSWK+PiTySYZZA9rO43cGDEq0fixturefixturefixture
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: database
+  namespace: fixtures
+spec:
+  secretStoreRef: {name: vault, kind: ClusterSecretStore}
+  target: {name: database}
+  data:
+    - secretKey: password
+      remoteRef: {key: prod/database, property: password}

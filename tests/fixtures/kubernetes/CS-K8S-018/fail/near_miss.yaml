@@ -1,0 +1,12 @@
+# A truncated digest and a tag that merely contains the word sha256 pin nothing.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: not-really-pinned
+  namespace: fixtures
+spec:
+  containers:
+    - name: short-digest
+      image: registry.example.com/app@sha256:0123abcd # expect: CS-K8S-018
+    - name: sha-in-tag
+      image: registry.example.com/app:sha256-0123456789abcdef # expect: CS-K8S-018

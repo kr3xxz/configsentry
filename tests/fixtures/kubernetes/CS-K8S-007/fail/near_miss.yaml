@@ -1,0 +1,14 @@
+# Written as a quoted string, inside a Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: host-network-job
+  namespace: fixtures
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      hostNetwork: "true" # expect: CS-K8S-007
+      containers:
+        - name: job
+          image: registry.example.com/job:3.1.0

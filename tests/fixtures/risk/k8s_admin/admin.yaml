@@ -1,0 +1,75 @@
+# Scenario: two identical internet-facing workloads; one runs as a service account that is
+# bound to cluster-admin.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: ops
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: deployer-admin
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: ops
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ops-console
+  namespace: ops
+spec:
+  selector:
+    matchLabels: {app: ops-console}
+  template:
+    metadata:
+      labels: {app: ops-console}
+    spec:
+      serviceAccountName: deployer
+      containers:
+        - name: console
+          image: registry.example.com/console:1.0.0
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ops-console
+  namespace: ops
+spec:
+  type: LoadBalancer
+  selector: {app: ops-console}
+  ports:
+    - port: 443
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plain
+  namespace: ops
+spec:
+  selector:
+    matchLabels: {app: plain}
+  template:
+    metadata:
+      labels: {app: plain}
+    spec:
+      containers:
+        - name: console
+          image: registry.example.com/console:1.0.0
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plain
+  namespace: ops
+spec:
+  type: LoadBalancer
+  selector: {app: plain}
+  ports:
+    - port: 443

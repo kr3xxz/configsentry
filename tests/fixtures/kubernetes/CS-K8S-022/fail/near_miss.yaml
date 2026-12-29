@@ -1,0 +1,13 @@
+# The default namespace named explicitly, as a quoted string, on a Job.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: explicit-default
+  namespace: "default" # expect: CS-K8S-022
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: job
+          image: registry.example.com/job:3.1.0

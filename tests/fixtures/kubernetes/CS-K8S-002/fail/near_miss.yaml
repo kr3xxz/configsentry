@@ -1,0 +1,23 @@
+# The field does not exist at pod level, so setting it there protects nothing; and a
+# container that hardens other things but leaves this one out.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pod-level-only
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: pod-level-only}
+  template:
+    metadata:
+      labels: {app: pod-level-only}
+    spec:
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2
+          securityContext: # expect: CS-K8S-002
+            readOnlyRootFilesystem: true
+            runAsUser: 10001

@@ -1,0 +1,149 @@
+id: CS-AWS-090
+title: Load balancer listener serves plain HTTP
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_lb_listener, aws_alb_listener]
+description: >-
+  The listener uses the HTTP protocol (also when no protocol is set, HTTP is the default) and its
+  default action neither redirects to HTTPS nor returns a fixed response, or one of its rules
+  forwards requests. The listener of a gateway load balancer has no protocol and is exempt.
+rationale: >-
+  Requests and responses, including cookies and credentials, cross the network unencrypted.
+  Anyone on the path can read or change them, and browsers are not told to use HTTPS.
+remediation: >-
+  Keep port 80 only to redirect to HTTPS with a 301, and serve the application from an HTTPS
+  listener.
+fix_snippet: |
+  default_action {
+    type = "redirect"
+
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+references:
+  - "Elastic Load Balancing, Application Load Balancers: Listener rules - redirect actions"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data in transit"
+fail_when:
+  all:
+    - {path: protocol, equals: HTTP, ignore_case: true, if_missing: unsafe}
+    - any:
+        - not:
+            any:
+              - all:
+                  - {path: default_action.type, equals: redirect}
+                  - {path: default_action.redirect.protocol, equals: HTTPS, ignore_case: true}
+              - {path: default_action.type, equals: fixed-response}
+        - related:
+            type: [aws_lb_listener_rule, aws_alb_listener_rule]
+            via: listener_arn
+            where: {path: action.type, equals: forward}
+unless:
+  references:
+    type: [aws_lb, aws_alb]
+    via: load_balancer_arn
+    where: {path: load_balancer_type, equals: gateway}
+message: "{resource} forwards plain HTTP instead of redirecting to HTTPS"
+---
+id: CS-AWS-091
+title: Load balancer listener uses an outdated TLS policy
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_lb_listener, aws_alb_listener]
+description: >-
+  An HTTPS or TLS listener has no ssl_policy (the provider default is the 2016-08 policy) or
+  names a policy that still accepts TLS 1.0 or TLS 1.1.
+rationale: >-
+  TLS 1.0 and 1.1 are deprecated and have known weaknesses. As long as the listener accepts
+  them, a client or an attacker in the middle can negotiate the weaker protocol.
+remediation: >-
+  Use a policy that starts at TLS 1.2, for example ELBSecurityPolicy-TLS13-1-2-2021-06.
+fix_snippet: |
+  resource "aws_lb_listener" "https" {
+    # ...
+    protocol   = "HTTPS"
+    ssl_policy = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  }
+references:
+  - "Elastic Load Balancing, Application Load Balancers: Security policies"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data in transit"
+fail_when:
+  all:
+    - any:
+        - {path: ssl_policy, missing: true}
+        - path: ssl_policy
+          regex: '^ELBSecurityPolicy-(2015-05|2016-08|TLS-1-0-|TLS-1-1-|FS-2018-06|FS-1-1-|TLS13-1-0-|TLS13-1-1-)'
+    - {path: protocol, in: [HTTPS, TLS], ignore_case: true}
+message: "{resource} accepts TLS versions older than 1.2 (ssl_policy: {value})"
+---
+id: CS-AWS-092
+title: CloudFront distribution allows plain HTTP
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_cloudfront_distribution]
+description: >-
+  The default cache behaviour or an ordered cache behaviour sets viewer_protocol_policy to
+  allow-all.
+rationale: >-
+  Viewers can fetch the content over unencrypted HTTP, where it can be read and modified in
+  transit, and session cookies sent to that path leak.
+remediation: >-
+  Use redirect-to-https (or https-only for APIs) on every cache behaviour.
+fix_snippet: |
+  default_cache_behavior {
+    # ...
+    viewer_protocol_policy = "redirect-to-https"
+  }
+references:
+  - "Amazon CloudFront Developer Guide: Requiring HTTPS for communication between viewers and CloudFront"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data in transit"
+each: true
+fail_when:
+  any:
+    - {path: default_cache_behavior.viewer_protocol_policy, equals: allow-all}
+    - {path: ordered_cache_behavior.viewer_protocol_policy, equals: allow-all}
+message: "{resource} serves viewers over plain HTTP ({path})"
+---
+id: CS-AWS-093
+title: Classic load balancer listener serves plain HTTP
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_elb]
+description: >-
+  A listener of a Classic Load Balancer uses lb_protocol HTTP. Load balancers with
+  internal = true are not reported, and neither are TCP listeners, which may carry TLS end to end.
+rationale: >-
+  Clients reach the load balancer without TLS, so requests, session cookies and credentials are
+  readable and changeable by anyone on the path. A Classic Load Balancer cannot redirect HTTP to
+  HTTPS by itself.
+remediation: >-
+  Add an HTTPS listener with a certificate and remove the HTTP listener, or move to an Application
+  Load Balancer, which can redirect port 80 to 443.
+fix_snippet: |
+  resource "aws_elb" "web" {
+    name    = "web"
+    subnets = [aws_subnet.public.id]
+
+    listener {
+      lb_port            = 443
+      lb_protocol        = "https"
+      instance_port      = 8000
+      instance_protocol  = "http"
+      ssl_certificate_id = aws_acm_certificate.web.arn
+    }
+  }
+references:
+  - "Elastic Load Balancing, Classic Load Balancers: HTTPS listeners"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data in transit"
+for_each: "listener[*]"
+fail_when:
+  {path: lb_protocol, equals: HTTP, ignore_case: true}
+unless:
+  {path: $.internal, equals: true}
+message: "{resource} serves plain HTTP on port {item.lb_port}"

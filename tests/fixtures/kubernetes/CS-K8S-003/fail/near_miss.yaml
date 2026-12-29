@@ -1,0 +1,23 @@
+# Root is set once at pod level and inherited by the container that sets nothing itself.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: root-by-inheritance
+  namespace: fixtures
+spec:
+  serviceName: root-by-inheritance
+  selector:
+    matchLabels: {app: root-by-inheritance}
+  template:
+    metadata:
+      labels: {app: root-by-inheritance}
+    spec:
+      securityContext:
+        runAsUser: 0 # expect: CS-K8S-003
+      containers:
+        - name: inherits
+          image: registry.example.com/app:1.4.2
+        - name: overrides
+          image: registry.example.com/app:1.4.2
+          securityContext:
+            runAsUser: 10001

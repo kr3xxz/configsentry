@@ -1,0 +1,29 @@
+# Regression (Phase 7): the same paths as in CS-K8S-034, but writable somewhere, so still critical.
+# The etcd data directory joined the sensitive paths in Phase 7.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: writes-node-config
+  namespace: fixtures
+spec:
+  containers:
+    - name: reader
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - {name: etc, mountPath: /host/etc, readOnly: true}
+        - {name: docker, mountPath: /var/run/docker.sock, readOnly: true}
+    - name: writer
+      image: registry.example.com/app:1.4.2
+      volumeMounts:
+        - {name: etc, mountPath: /host/etc, readOnly: false}
+        - {name: etcd, mountPath: /var/lib/etcd}
+  volumes:
+    - name: etc
+      hostPath:
+        path: /etc # expect: CS-K8S-011
+    - name: docker
+      hostPath:
+        path: /var/run/docker.sock # expect: CS-K8S-011
+    - name: etcd
+      hostPath:
+        path: /var/lib/etcd # expect: CS-K8S-011

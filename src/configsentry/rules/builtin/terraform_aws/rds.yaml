@@ -1,0 +1,117 @@
+id: CS-AWS-020
+title: RDS instance is publicly accessible
+severity: HIGH
+category: Network Exposure
+source: terraform
+resource_types: [aws_db_instance, aws_rds_cluster_instance]
+description: >-
+  The database instance sets publicly_accessible to true, which gives it a public IP address
+  and a public DNS name.
+rationale: >-
+  With a public address, only the security group stands between the database and the internet.
+  One broad rule, a leaked password or an engine vulnerability then exposes the data directly.
+remediation: >-
+  Set publicly_accessible to false and place the instance in private subnets. Reach it from
+  the application subnets, a VPN, or Systems Manager port forwarding.
+fix_snippet: |
+  resource "aws_db_instance" "example" {
+    # ...
+    publicly_accessible  = false
+    db_subnet_group_name = aws_db_subnet_group.private.name
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Relational Database Service (RDS)"
+  - "Amazon RDS User Guide: Hiding a DB instance in a VPC from the internet"
+fail_when:
+  {path: publicly_accessible, equals: true}
+message: "{resource} is publicly accessible"
+---
+id: CS-AWS-021
+title: RDS storage is not encrypted
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_db_instance, aws_rds_cluster]
+description: >-
+  storage_encrypted is absent or false. Read replicas, snapshot restores and Aurora Serverless
+  v1 clusters are exempt because their encryption state is inherited or fixed.
+rationale: >-
+  Unencrypted storage means the data, its automated backups and every snapshot are readable by
+  anyone who obtains a snapshot copy or the underlying volume. Encryption cannot be switched on
+  later without recreating the database.
+remediation: >-
+  Set storage_encrypted to true (and kms_key_id for a customer managed key) before the database
+  holds data. For an existing database, restore an encrypted copy of a snapshot.
+fix_snippet: |
+  resource "aws_db_instance" "example" {
+    # ...
+    storage_encrypted = true
+    kms_key_id        = aws_kms_key.rds.arn
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Storage - Relational Database Service (RDS)"
+  - "Amazon RDS User Guide: Encrypting Amazon RDS resources"
+fail_when:
+  {path: storage_encrypted, not_equals: true, if_missing: unsafe}
+unless:
+  any:
+    - {path: replicate_source_db, exists: true}
+    - {path: snapshot_identifier, exists: true}
+    - {path: restore_to_point_in_time, exists: true}
+    - {path: replication_source_identifier, exists: true}
+    - {path: engine_mode, equals: serverless}
+message: "{resource} does not encrypt its storage"
+---
+id: CS-AWS-022
+title: RDS backup retention is below 7 days
+severity: MEDIUM
+category: Data Protection/Backup
+source: terraform
+resource_types: [aws_db_instance, aws_rds_cluster]
+description: >-
+  backup_retention_period is absent or lower than 7. For aws_db_instance the provider default
+  is 0, which disables automated backups; for aws_rds_cluster it is 1 day.
+rationale: >-
+  With no or very short retention, a deletion, a bad migration or a ransomware incident that is
+  noticed after a few days can no longer be undone with point-in-time recovery.
+remediation: >-
+  Set backup_retention_period to at least 7 days, longer where regulation or recovery
+  objectives require it.
+fix_snippet: |
+  resource "aws_db_instance" "example" {
+    # ...
+    backup_retention_period = 14
+  }
+references:
+  - "Amazon RDS User Guide: Introduction to backups - backup retention period"
+  - "AWS Well-Architected Framework, Reliability Pillar: Back up data"
+fail_when:
+  {path: backup_retention_period, lt: 7, if_missing: unsafe}
+unless:
+  {path: replicate_source_db, exists: true}
+message: "{resource} keeps automated backups for fewer than 7 days (backup_retention_period: {value})"
+---
+id: CS-AWS-023
+title: RDS deletion protection is off
+severity: LOW
+category: Data Protection/Backup
+source: terraform
+resource_types: [aws_db_instance, aws_rds_cluster]
+description: >-
+  deletion_protection is absent or false.
+rationale: >-
+  A mistaken terraform destroy, a wrong workspace or a compromised deployment role can delete
+  the database in one API call. Deletion protection forces a deliberate second step.
+remediation: >-
+  Set deletion_protection to true for every database that holds data worth keeping.
+fix_snippet: |
+  resource "aws_db_instance" "example" {
+    # ...
+    deletion_protection = true
+  }
+references:
+  - "Amazon RDS User Guide: Deleting a DB instance - deletion protection"
+  - "AWS Well-Architected Framework, Reliability Pillar: Back up data"
+fail_when:
+  {path: deletion_protection, not_equals: true, if_missing: unsafe}
+message: "{resource} can be deleted without deletion protection"

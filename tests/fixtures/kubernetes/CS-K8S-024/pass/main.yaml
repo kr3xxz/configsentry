@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: restricted-lb
+  namespace: fixtures
+spec:
+  type: LoadBalancer
+  loadBalancerSourceRanges:
+    - 203.0.113.0/24
+    - 198.51.100.7/32
+  selector: {app: web}
+  ports:
+    - port: 443

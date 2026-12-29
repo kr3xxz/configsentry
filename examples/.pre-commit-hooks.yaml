@@ -1,0 +1,38 @@
+# pre-commit hook definition for ConfigSentry.
+#
+# pre-commit looks for this file, under this name, in the root of the repository that provides the
+# hook. To offer the hook from a ConfigSentry repository, copy this file to the repository root.
+# Users then add to their .pre-commit-config.yaml:
+#
+#   repos:
+#     - repo: https://<your git host>/<your organisation>/configsentry
+#       rev: v0.1.0
+#       hooks:
+#         - id: configsentry
+#           args: [--fail-on, high]
+#
+# Without publishing anything, the same hook works as a local hook (ConfigSentry installed in the
+# environment that runs pre-commit):
+#
+#   repos:
+#     - repo: local
+#       hooks:
+#         - id: configsentry
+#           name: ConfigSentry
+#           entry: configsentry scan .
+#           language: system
+#           pass_filenames: false
+#           files: '\.(tf|ya?ml|json)$'
+#
+# The hook scans the whole tree, not only the staged files: whether a bucket is public or an
+# instance is reachable depends on other files. The exit code is 1 when a finding is at or above
+# the threshold, which stops the commit.
+- id: configsentry
+  name: ConfigSentry (Terraform and Kubernetes misconfigurations)
+  description: Scans Terraform (AWS) and Kubernetes files offline and fails on findings at or above the threshold.
+  entry: configsentry scan .
+  language: python
+  pass_filenames: false
+  require_serial: true
+  files: '\.(tf|ya?ml|json)$'
+  minimum_pre_commit_version: "3.0.0"

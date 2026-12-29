@@ -1,0 +1,31 @@
+id: CS-AWS-060
+title: KMS key rotation is not enabled
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_kms_key]
+description: >-
+  enable_key_rotation is absent or false on a symmetric encryption key. Asymmetric and HMAC keys, and
+  keys in a custom or external key store, cannot be rotated automatically and are exempt.
+rationale: >-
+  A key that is never rotated protects all data ever encrypted with it. Rotation limits how
+  much a leaked or cryptanalysed key version exposes, and costs nothing to enable.
+remediation: >-
+  Set enable_key_rotation to true.
+fix_snippet: |
+  resource "aws_kms_key" "example" {
+    description         = "application data"
+    enable_key_rotation = true
+  }
+references:
+  - "CIS AWS Foundations Benchmark: Logging - rotation for customer-created symmetric KMS keys is enabled"
+  - "AWS KMS Developer Guide: Rotating AWS KMS keys"
+fail_when:
+  {path: enable_key_rotation, not_equals: true, if_missing: unsafe}
+unless:
+  any:
+    - {path: customer_master_key_spec, not_equals: SYMMETRIC_DEFAULT}
+    - {path: key_usage, not_equals: ENCRYPT_DECRYPT}
+    - {path: custom_key_store_id, exists: true}
+    - {path: xks_key_id, exists: true}
+message: "{resource} does not rotate its key material"

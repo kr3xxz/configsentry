@@ -1,0 +1,89 @@
+id: CS-K8S-022
+title: Workload runs in the default namespace
+severity: LOW
+category: Availability/Hygiene
+source: kubernetes
+resource_types: ["@workloads"]
+description: >-
+  metadata.namespace is set to "default". A manifest without a namespace is not reported: where
+  it lands is decided when it is applied (kubectl -n, kustomize, Helm), not in the file.
+rationale: >-
+  Namespaces are the unit for RBAC, NetworkPolicy, quotas and Pod Security admission.
+  Workloads that share the default namespace share all of those and cannot be isolated from
+  each other.
+remediation: >-
+  Create a namespace per application or team and set it in the manifest.
+fix_snippet: |
+  metadata:
+    name: web
+    namespace: shop
+references:
+  - "CIS Kubernetes Benchmark: section 5.7 General Policies - the default namespace should not be used"
+  - "Kubernetes documentation: Namespaces"
+fail_when:
+  {path: metadata.namespace, equals: default}
+message: "{resource} runs in the default namespace"
+---
+id: CS-K8S-030
+title: Container has no liveness probe
+severity: INFO
+category: Availability/Hygiene
+source: kubernetes
+resource_types: ["@long_running_workloads"]
+description: >-
+  A main container of a long-running workload has no livenessProbe. Jobs, CronJobs, init
+  containers and a bare Pod that runs once (restartPolicy Never or OnFailure) are not checked.
+rationale: >-
+  A process that hangs without exiting stays in the pod forever. A liveness probe lets the
+  kubelet restart it. Whether one is appropriate depends on the application, which is why
+  this is informational.
+remediation: >-
+  Add a livenessProbe that checks the process itself (not its dependencies), with a generous
+  failure threshold.
+fix_snippet: |
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: 8080
+    periodSeconds: 10
+    failureThreshold: 3
+references:
+  - "Kubernetes documentation: Configure Liveness, Readiness and Startup Probes"
+  - "Kubernetes documentation: Pod Lifecycle - container probes"
+for_each: "@containers(containers)"
+fail_when:
+  {path: livenessProbe, missing: true}
+unless:
+  {path: "$.spec.restartPolicy", in: [Never, OnFailure]}  # only a Pod has it there; other kinds always restart
+message: "{label} in {resource} has no liveness probe"
+---
+id: CS-K8S-031
+title: Container has no readiness probe
+severity: LOW
+category: Availability/Hygiene
+source: kubernetes
+resource_types: ["@long_running_workloads"]
+description: >-
+  A main container of a long-running workload has no readinessProbe. Jobs, CronJobs, init
+  containers and a bare Pod that runs once (restartPolicy Never or OnFailure) are not checked.
+rationale: >-
+  Services send traffic to the pod as soon as its containers have started, ready or not, and
+  rolling updates proceed before the new version can serve. Users see errors during every
+  start and deployment.
+remediation: >-
+  Add a readinessProbe that returns success only when the container can serve requests.
+fix_snippet: |
+  readinessProbe:
+    httpGet:
+      path: /ready
+      port: 8080
+    periodSeconds: 5
+references:
+  - "Kubernetes documentation: Configure Liveness, Readiness and Startup Probes"
+  - "Kubernetes documentation: Pod Lifecycle - container probes"
+for_each: "@containers(containers)"
+fail_when:
+  {path: readinessProbe, missing: true}
+unless:
+  {path: "$.spec.restartPolicy", in: [Never, OnFailure]}  # only a Pod has it there; other kinds always restart
+message: "{label} in {resource} has no readiness probe"

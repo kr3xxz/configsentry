@@ -1,0 +1,17 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: with-liveness
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: with-liveness}
+  template:
+    metadata:
+      labels: {app: with-liveness}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}

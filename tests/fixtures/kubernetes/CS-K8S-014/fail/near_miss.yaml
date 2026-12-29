@@ -1,0 +1,18 @@
+# The pod asks for the runtime default, but one container opts out again.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: container-opts-out
+  namespace: fixtures
+spec:
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: inherits
+      image: registry.example.com/app:1.4.2
+    - name: unconfined
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        seccompProfile:
+          type: Unconfined # expect: CS-K8S-014

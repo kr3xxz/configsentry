@@ -1,0 +1,53 @@
+id: CS-AWS-100
+title: SQS queue encryption is switched off
+severity: MEDIUM
+category: Encryption
+source: terraform
+resource_types: [aws_sqs_queue]
+description: >-
+  The queue sets sqs_managed_sse_enabled to false and has no kms_master_key_id. A queue that
+  sets neither argument is encrypted with SQS-managed keys by default and is not reported.
+rationale: >-
+  Message bodies are stored in plain text on the service. Queues often carry personal data,
+  tokens or internal events that should not be readable from the storage layer.
+remediation: >-
+  Remove sqs_managed_sse_enabled = false, or set kms_master_key_id when access to the messages
+  must be controlled through a KMS key.
+fix_snippet: |
+  resource "aws_sqs_queue" "example" {
+    name                    = "example"
+    sqs_managed_sse_enabled = true
+  }
+references:
+  - "Amazon SQS Developer Guide: Encryption at rest in Amazon SQS"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data at rest"
+fail_when:
+  all:
+    - {path: sqs_managed_sse_enabled, equals: false}
+    - {path: kms_master_key_id, missing: true}
+message: "{resource} switches server-side encryption off"
+---
+id: CS-AWS-101
+title: SNS topic is not encrypted
+severity: LOW
+category: Encryption
+source: terraform
+resource_types: [aws_sns_topic]
+description: >-
+  The topic has no kms_master_key_id.
+rationale: >-
+  Published messages are stored unencrypted while they wait for delivery. For topics that
+  carry notifications with personal or operational detail this is a missing layer.
+remediation: >-
+  Set kms_master_key_id to the AWS managed key alias/aws/sns or to a customer managed key.
+fix_snippet: |
+  resource "aws_sns_topic" "example" {
+    name              = "example"
+    kms_master_key_id = "alias/aws/sns"
+  }
+references:
+  - "Amazon SNS Developer Guide: Securing Amazon SNS data with server-side encryption"
+  - "AWS Well-Architected Framework, Security Pillar: Protecting data at rest"
+fail_when:
+  {path: kms_master_key_id, missing: true}
+message: "{resource} does not encrypt messages at rest"

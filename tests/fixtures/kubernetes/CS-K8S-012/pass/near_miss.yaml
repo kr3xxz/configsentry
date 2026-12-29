@@ -1,0 +1,15 @@
+# hostPort 0 means "no host port"; a hostIP without a hostPort binds nothing.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: zero-host-port
+  namespace: fixtures
+spec:
+  containers:
+    - name: web
+      image: registry.example.com/web:3.2.0
+      ports:
+        - containerPort: 8080
+          hostPort: 0
+        - containerPort: 8443
+          hostIP: 127.0.0.1

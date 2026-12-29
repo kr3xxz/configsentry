@@ -1,0 +1,21 @@
+# A tls key that is present but empty, and an HTTPS-looking host name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: empty-tls
+  namespace: fixtures
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  tls: [] # expect: CS-K8S-032
+  rules:
+    - host: https.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 443

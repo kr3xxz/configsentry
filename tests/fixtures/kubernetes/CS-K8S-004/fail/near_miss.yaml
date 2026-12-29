@@ -1,0 +1,22 @@
+# Explicitly allowed to run as root, and a container that only fixes its group.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: non-root-not-enforced
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: non-root-not-enforced}
+  template:
+    metadata:
+      labels: {app: non-root-not-enforced}
+    spec:
+      containers:
+        - name: explicit-false # expect: CS-K8S-004
+          image: registry.example.com/app:1.4.2
+          securityContext:
+            runAsNonRoot: false
+        - name: group-only # expect: CS-K8S-004
+          image: registry.example.com/app:1.4.2
+          securityContext:
+            runAsGroup: 3000

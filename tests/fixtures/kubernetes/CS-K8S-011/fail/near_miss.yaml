@@ -1,0 +1,30 @@
+# The whole host file system, /etc with a trailing slash, and a path below /proc.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: host-internals
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: host-internals}
+  template:
+    metadata:
+      labels: {app: host-internals}
+    spec:
+      volumes:
+        - name: rootfs
+          hostPath:
+            path: / # expect: CS-K8S-011
+        - name: etc
+          hostPath:
+            path: /etc/ # expect: CS-K8S-011
+        - name: kernel
+          hostPath:
+            path: /proc/sys/kernel # expect: CS-K8S-011
+            type: Directory
+        - name: containerd
+          hostPath:
+            path: /run/containerd/containerd.sock # expect: CS-K8S-011
+      containers:
+        - name: agent
+          image: registry.example.com/agent:5.2.0

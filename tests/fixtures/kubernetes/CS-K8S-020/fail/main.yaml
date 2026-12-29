@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: literal-secret
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: literal-secret}
+  template:
+    metadata:
+      labels: {app: literal-secret}
+    spec:
+      containers:
+        - name: app
+          image: registry.example.com/app:1.4.2
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: DB_PASSWORD
+              value: S3cure-Fixture-Pa55 # expect: CS-K8S-020

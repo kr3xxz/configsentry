@@ -1,0 +1,16 @@
+# Lower case, block style, and one capability added back afterwards.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: drop-all-lowercase
+  namespace: fixtures
+spec:
+  containers:
+    - name: app
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        capabilities:
+          drop:
+            - all
+          add:
+            - NET_BIND_SERVICE

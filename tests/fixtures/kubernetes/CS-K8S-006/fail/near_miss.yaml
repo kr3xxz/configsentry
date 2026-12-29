@@ -1,0 +1,13 @@
+# One capability is dropped, the other defaults stay.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: partial-drop
+  namespace: fixtures
+spec:
+  containers:
+    - name: app # expect: CS-K8S-006
+      image: registry.example.com/app:1.4.2
+      securityContext:
+        capabilities:
+          drop: ["NET_RAW"]

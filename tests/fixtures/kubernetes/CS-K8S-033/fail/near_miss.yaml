@@ -1,0 +1,13 @@
+# The secret is one line inside a configuration file kept in the ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-properties
+  namespace: fixtures
+data:
+  application.properties: |
+    server.port=8080
+    spring.datasource.url=jdbc:postgresql://db:5432/app
+    spring.datasource.username=app
+    spring.datasource.password=Winter2026!cfg # expect: CS-K8S-033
+    logging.level.root=INFO

@@ -1,0 +1,19 @@
+# A Google-style API key passed as an argument, under a name that gives nothing away.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geocoder
+  namespace: fixtures
+spec:
+  selector:
+    matchLabels: {app: geocoder}
+  template:
+    metadata:
+      labels: {app: geocoder}
+    spec:
+      containers:
+        - name: geocoder
+          image: registry.example.com/geocoder:2.1.0
+          command: ["/geocoder"]
+          args:
+            - --maps-id=AIzaFIXTUREfixtureFIXTUREfixtureFIXTURE # expect: CS-SEC-005
