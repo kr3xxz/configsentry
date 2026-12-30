@@ -1704,3 +1704,10 @@ configurations); the other 24 were not traced one by one.
 | Every finding on the maintained repositories is explained in `docs/VALIDATION.md` (definition of done 2) | PASS | Section 4 for those of 2 December, section 11.2 for each change since |
 | TerraGoat with `--fail-on high` finds real issues and exits 1 (definition of done 2) | PASS | Exit code 1, `FAIL - 18 findings at or above HIGH` |
 | The README's numbers match the reports of 22 December | PASS | "How well it works" in `README.md`; `reports/phase14/corpus_stats.json` |
+
+## Approval of the remaining decisions
+Date: 30 December 2026. Asked which decisions were left to approve, I listed the 86 entries still
+PROPOSED (D-001 to D-078, D-080, D-083 to D-085, D-090 to D-092, D-096) by area, and noted that D-002
+(no Git repository) was out of date since the owner had the project pushed to GitHub. The owner
+answered: "Approve them all". All 86 are marked approved with these words; D-002 carries a note that
+the push request replaces its first sentence. Only documents changed.

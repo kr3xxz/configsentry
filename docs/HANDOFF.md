@@ -171,7 +171,7 @@ the HTML report changed (`src/configsentry/output/html.py` and `output/templates
   real window (its second pass is the one that counts, and it must run alone), `spoken.mjs` writes
   down what a screen reader is given.
 - All choices are decision D-095. The owner approved it on 22 December 2026: "Approve the design".
-  D-096 holds three changes that the checks after it led to, PROPOSED.
+  D-096 holds three changes that the checks after it led to, approved on 30 December 2026.
 
 ## What Phase 14 changed
 The owner asked for every feature and all logic to be tested and every error fixed. Nothing was
@@ -202,21 +202,14 @@ added that the owner did not ask for; what changed is what a check showed to be 
   needing review, terraform-aws-vpc 15 -> 14; each change is traced to its cause there. To compare
   again later, scan with `scripts/corpus_stats.py` and compare with `reports/phase14/corpora/`.
 
-## Decisions that need the owner's eye
-`DECISIONS.md` has D-001 to D-108. D-097 to D-108 are the choices of Phase 14; read them first,
-they change what the tool reports. The owner approved them on 22 December 2026: asked "Do you
-approve decisions D-097 to D-108?", the owner answered "Approve them". D-095 holds the design and motion of the HTML report and is
-approved; D-088 and D-089 are its predecessors, approved as well. D-090 says
-what the handover folder holds and why its raw logs are kept out of Git. D-091 and D-092 are the
-CIDR follow-up. D-094 holds the design of plan support. The owner has approved twenty-two: the
-twelve of Phase 14 as above; D-088, D-089 and D-094 with "aprooved and go ahead" (22 December 2026), the answer to a message that named these
-three as still PROPOSED. D-095 is the
-design of the HTML report ("Approve the design", 22 December 2026), D-093 the go-ahead for plan support, D-079 the one for parallel parsing. The other four were approved on 3 December 2026, each pair with the words "Yes, approve both": D-081 and D-082 (worker processes are on by default on the command line and
-off by default in `scan()`, a `.configsentry.yaml` cannot set `jobs`, and automatic mode uses up
-to six workers from 512 KiB of files), and, after an independent re-check of the review fix,
-D-086 and D-087 (the YAML library is given the nesting limit, and a `max_depth` above 200 is
-capped at 200; while a YAML file is parsed, Python warnings are switched off for the whole
-process, and an error of the library no longer ends a scan). All others are marked PROPOSED.
+## Decisions
+`DECISIONS.md` has D-001 to D-108, and all of them are approved by the owner. The last 86 were
+approved on 30 December 2026: given the list of every decision still PROPOSED, the owner answered
+"Approve them all". D-097 to D-108 (Phase 14) were approved on 22 December ("Approve them"), D-088,
+D-089 and D-094 the same day ("aprooved and go ahead"), D-095 too ("Approve the design"), D-093 with
+"Go", D-079 on 2 December, and D-081, D-082, D-086 and D-087 on 3 December ("Yes, approve both").
+D-002 said there would be no Git repository; the owner's request of 29 December to push to GitHub
+replaces that sentence, as its row says. A new choice is again recorded as PROPOSED.
 These depart from the letter of the build prompt or settle something it left open:
 - D-034: the official SARIF schema in `tests/schemas/` was downloaded once from the OASIS site. The
   prompt asks to bundle it, but its network rule names only pip packages and the Phase 7 corpora.

@@ -82,8 +82,8 @@ first line shows what would be kept as typed by the owner, without writing anyth
 
 ## What is open
 
-- Twenty-two decisions are approved by the owner (D-079, D-081, D-082, D-086, D-087, D-088, D-089,
-  D-093, D-094, D-095, and D-097 to D-108); all others are PROPOSED.
+- All 108 decisions are approved by the owner; the last 86 on 30 December 2026 ("Approve them
+  all"). A new choice is recorded as PROPOSED again.
 - Never checked by anyone, because it needs a person, an account or another machine: the lists
   "Not verified" in `docs/HANDOFF.md` and at the end of the reviews in `docs/PROGRESS.md`. The
   largest items: a plan written by Terraform itself, Linux and macOS, the GitHub workflow on GitHub,
