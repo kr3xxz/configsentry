@@ -44,7 +44,7 @@ Decision D-090 covers the handover. The same points in short, for the agent that
   reports in their final design.
 - The rules the owner set for this project, all still in force: stay inside this folder; no
   questions, record choices in `DECISIONS.md` as PROPOSED; tests first; every number from a
-  command; results only as PASS, FAIL or NOT VERIFIED; no Git commands unless asked.
+  command; results only as PASS, FAIL or NOT VERIFIED; no commit or push unless the owner asks.
 - Both chats are in `docs/handover/`: readable, and as raw logs of 27 and 33 MB. Read the
   readable ones if you want the story; unpack a raw log only to look up what a command printed.
 
@@ -229,7 +229,11 @@ These depart from the letter of the build prompt or settle something it left ope
 - D-084: `docs/SECURITY.md` no longer says that the package never starts a process. It starts
   worker processes of its own interpreter, in one module, and nothing else.
 - There is no licence file. Choosing a licence is the owner's decision.
-- There is no Git repository (D-002); `.gitignore` and `.gitattributes` are written for one.
+- Git repository (since 29 December 2026, on the owner's request): branch `main`, remote
+  `origin` = `https://kr3xxz@github.com/kr3xxz/configsentry.git`, pushed as the GitHub account
+  kr3xxz. `.gitignore` keeps out `reports/`, `scratch/`, `corpora/` (except `SOURCES.md`), the
+  virtual environments, `docs/handover/raw/` and the readable chat exports. Commit and push only
+  when the owner asks.
 
 ## Not verified (needs a person, an account or another machine)
 - A plan written by Terraform itself, of any version. The plans in the tests were written by hand

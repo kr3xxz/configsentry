@@ -112,7 +112,8 @@ same order). The last four come from how the work was done. All are still in for
 8. Report results only as PASS, FAIL or NOT VERIFIED.
 9. Tests first: write the test, watch it fail, then change the code.
 10. Write what you are about to do into `docs/HANDOFF.md` before you start, and keep it current.
-11. No Git commands unless the owner asks. There is no repository.
+11. No commit or push unless the owner asks. The repository is https://github.com/kr3xxz/configsentry
+    (branch `main`, pushed as kr3xxz); `reports/` and the chat exports are not in it.
 12. Work in phases with a PLAN and a REVIEW in `docs/PROGRESS.md`, and run `scripts/run_all.ps1`
     on a fresh copy of the tree before calling a phase done.
 
@@ -175,7 +176,7 @@ Continue the ConfigSentry project in D:\DOWNLOAD\New folder\configsentry (Window
 Read docs\handover\CONTINUE_HERE.md first, then docs\HANDOFF.md and the last sections of docs\PROGRESS.md.
 The project is complete and verified (2,871 tests pass, ruff and mypy clean). The checks run on Windows only, not from WSL.
 Nothing is in progress.
-Rules: stay inside this folder (the parent folder holds other projects); do not ask questions, record choices in DECISIONS.md as PROPOSED; write tests first; every number must come from a command; report results only as PASS, FAIL or NOT VERIFIED; write what you are about to do into docs\HANDOFF.md before you start; no Git commands unless asked.
+Rules: stay inside this folder (the parent folder holds other projects); do not ask questions, record choices in DECISIONS.md as PROPOSED; write tests first; every number must come from a command; report results only as PASS, FAIL or NOT VERIFIED; write what you are about to do into docs\HANDOFF.md before you start; no commit or push unless asked (repository: github.com/kr3xxz/configsentry).
 Both earlier chats are in docs\handover\ in readable form (chat_export_build.md, chat_export.md); their complete records are in docs\handover\raw\ and are only for looking something up.
 My next task for you is: <write the task here>
 ```
